@@ -147,7 +147,7 @@ func nonNil(list []string) []string {
 }
 
 func settingsView(c cage.Config, p Preferences) Settings {
-	if p.MobileRelay == mobilelink.OfficialRelay {
+	if isOfficialMobileRelay(p.MobileRelay) {
 		p.MobileRelay = ""
 	}
 	p.BrowserHomeURL = browserHomeURL(p)
@@ -188,6 +188,9 @@ func proposedSettings(input Settings, old cage.Config, profile string) (cage.Con
 	}
 	p := input.Preferences
 	p.MobileRelay = strings.TrimSuffix(strings.TrimSpace(p.MobileRelay), "/")
+	if isOfficialMobileRelay(p.MobileRelay) {
+		p.MobileRelay = ""
+	}
 	if p.MobileRelay != "" && (!strings.HasPrefix(p.MobileRelay, "https://") || !mobilelink.ValidRelayOrigin(p.MobileRelay)) {
 		return c, p, errors.New("中继地址须为 HTTPS 地址，只包含主机和可选端口")
 	}

@@ -12,6 +12,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,6 +31,11 @@ import (
 )
 
 const maxPairedPhones = 8
+
+func isOfficialMobileRelay(origin string) bool {
+	parsed, err := url.Parse(origin)
+	return err == nil && parsed.Hostname() == strings.TrimPrefix(mobilelink.OfficialRelay, "https://")
+}
 
 // UI-managed mobile enrollments on this host. CLI-managed devices keep their separate identities.
 type phoneRecord struct {
@@ -166,8 +172,11 @@ func parsePhoneRecords(b []byte) ([]phoneRecord, error) {
 	}
 	seenIDs := make(map[string]struct{}, len(records))
 	seenLookups := make(map[string]struct{}, len(records))
-	for i := range records {
-		r := &records[i]
+	kept := records[:0]
+	for _, r := range records {
+		if isOfficialMobileRelay(r.Relay) {
+			continue
+		}
 		if len(r.Seed) != ed25519.SeedSize || !mobilelink.ValidRelayOrigin(r.Relay) || r.Lookup == "" {
 			return nil, errors.New("无法读取手机配对记录")
 		}
@@ -182,8 +191,9 @@ func parsePhoneRecords(b []byte) ([]phoneRecord, error) {
 		}
 		seenIDs[r.ID] = struct{}{}
 		seenLookups[r.Lookup] = struct{}{}
+		kept = append(kept, r)
 	}
-	return records, nil
+	return kept, nil
 }
 
 // The transport proof grants only phone operations and is revoked with the
@@ -551,10 +561,7 @@ func (s *Server) pairPhone(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	origin := s.preferences.MobileRelay
 	s.mu.Unlock()
-	if origin == "" {
-		origin = mobilelink.OfficialRelay
-	}
-	if input.Admin != "" && (origin == mobilelink.OfficialRelay || origin != input.Relay) {
+	if isOfficialMobileRelay(origin) || !mobilelink.ValidRelayOrigin(origin) || ((input.Relay != "" || input.Admin != "") && origin != input.Relay) {
 		requestError(w, errors.New("请先保存自建中继地址"))
 		return
 	}
