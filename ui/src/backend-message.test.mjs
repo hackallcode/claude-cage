@@ -15,6 +15,24 @@ test("localizeBackendMessage preserves original Chinese in default locale", () =
   assert.equal(localizeBackendMessage(routeErr, formatMessage), routeErr);
 });
 
+test("browser HTTP failures translate the operation and preserve the guest status", () => {
+  const fallback = "执行浏览器操作失败：服务返回 HTTP 400，尚未取得可识别的具体原因。在设置中导出诊断包，并附上出错时正在执行的操作。";
+  const reload = "刷新网页失败：服务返回 HTTP 418，尚未取得可识别的具体原因。在设置中导出诊断包，并附上出错时正在执行的操作。";
+  for (const { id } of languages) {
+    const catalog = JSON.parse(read(`./locales/${id}.json`));
+    const localize = (source, ...values) => formatMessage(catalog[source] ?? source, ...values);
+    const result = httpErrorMessage("/browser/action", 502, fallback, "text/plain; charset=utf-8", "POST", localize);
+    assert.notEqual(result, fallback, id);
+    assert.match(result, /HTTP 400/, id);
+    assert.doesNotMatch(result, /HTTP 502/, id);
+    const reloadResult = localizeBackendMessage(reload, localize);
+    assert.match(reloadResult, /HTTP 418/, id);
+    assert.ok(reloadResult.includes(catalog["刷新网页"]), id);
+    if (id !== "zh-TW") assert.doesNotMatch(result + reloadResult, /\p{Script=Han}/u, id);
+  }
+  assert.equal(localizeBackendMessage(fallback, formatMessage), fallback);
+});
+
 test("desktop app progress uses the selected locale and preserves app names", () => {
   const messages = [
     "正在下载并安装 Claude Desktop，可在操作详情查看进度…",

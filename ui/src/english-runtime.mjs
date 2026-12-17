@@ -1,22 +1,7 @@
 import messages from './english-runtime.json' with { type: 'json' };
+import { runtimeTemplateLookup } from "./runtime-templates.mjs";
 
-// Only complete, reviewed messages are localized. Placeholders carry values
-// such as hostnames and numbers without translating or editing those values.
-const formatToken = /%(?:\[[0-9]+\])?[-+ #0]*[0-9]*(?:\.[0-9]+)?[sdqvfw]/g;
-const escapeRegex = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-function compile(source) {
-  let pattern = '^', offset = 0;
-  for (const match of source.matchAll(formatToken)) {
-    pattern += escapeRegex(source.slice(offset, match.index));
-    pattern += match[0].endsWith('q') ? '([\\s\\S]+?)' : '([\\s\\S]*?)';
-    offset = match.index + match[0].length;
-  }
-  return new RegExp(pattern + escapeRegex(source.slice(offset)) + '$');
-}
-const templates = Object.entries(messages)
-  .filter(([source]) => /%/.test(source) && [...source.matchAll(formatToken)].length)
-  .sort((a,b) => b[0].length-a[0].length)
-  .map(([source, target]) => ({ pattern: compile(source), target }));
+const lookup = runtimeTemplateLookup(messages);
 
 // A device check can wrap a driver observation in several diagnostic messages.
 const rendererWarnings = ["未观测到请求的 VirGL 渲染器：", "驱动报告未能确认所选 API：", "所选软件后端与实际渲染器不一致："];
@@ -43,11 +28,5 @@ export function englishRuntimeMessage(source) {
       return [messages[prefix], ...details].join(" ");
     }
   }
-  for (const { pattern, target } of templates) {
-    const match = source.match(pattern);
-    if (!match) continue;
-    let index = 1;
-    return target.replace(formatToken, () => match[index++]);
-  }
-  return source;
+  return lookup(source);
 }

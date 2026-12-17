@@ -11,8 +11,7 @@ import { localizeBackendMessage } from "./backend-message.mjs";
 export const desktopSessionRequest = (path, options = {}) => api("/cli" + path, options.body, undefined, {}, options);
 export const sessionsChanged = () => window.dispatchEvent(new Event("cage-cli-sessions-changed"));
 const archiveDateCache = new Map();
-function formatArchiveDate(date) {
-  const lang = activeInterfaceLanguage();
+function formatArchiveDate(date, lang) {
   let formatter = archiveDateCache.get(lang);
   if (!formatter) {
     formatter = new Intl.DateTimeFormat(lang, {year:"numeric",month:"long",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false});
@@ -62,7 +61,7 @@ export function useCLISessions(enabled, visible) {
   return { sessions, error, loading, refresh, continued };
 }
 
-export function ArchivedSessions({ request = desktopSessionRequest, ready, onRestored }) {
+export function ArchivedSessions({ request = desktopSessionRequest, ready, onRestored, language = activeInterfaceLanguage() }) {
   const tr = useTranslation();
   const [sessions, setSessions] = useState(null);
   const [error, setError] = useState("");
@@ -191,7 +190,7 @@ export function ArchivedSessions({ request = desktopSessionRequest, ready, onRes
           <div className="archived-session-row">
             <ArchiveSelection items={[session]} selected={selected} onToggle={toggleSelection} disabled={busy} label={tr("选择会话 {0}", title)} />
             <div className="archived-session-title"><h4>{title}</h4>
-              {!Number.isNaN(date.valueOf()) && <time dateTime={session.updated_at}>{formatArchiveDate(date)}</time>}
+              {!Number.isNaN(date.valueOf()) && <time dateTime={session.updated_at}>{formatArchiveDate(date, language)}</time>}
             </div>
             <div className="archived-session-actions">
               <button className="archive-icon-button" aria-label={session.deleting ? tr("重试删除") : tr("删除会话")} title={session.deleting ? tr("重试删除") : tr("删除会话")}

@@ -2,6 +2,10 @@ import { useSyncExternalStore } from "react";
 import languages from "../../internal/uilocale/languages.json";
 import { englishRuntimeMessage } from "./english-runtime.mjs";
 import { setMessages, translate } from "./message-catalog.mjs";
+import russianRuntime from "./russian-runtime.json" with { type: "json" };
+import { runtimeTemplateLookup } from "./runtime-templates.mjs";
+
+const runtimeDetail = { en: englishRuntimeMessage, ru: runtimeTemplateLookup(russianRuntime) };
 
 export { languages, translate };
 export const defaultLanguage = "zh-CN";
@@ -34,7 +38,9 @@ export async function prepareInterfaceLanguage(active) {
 export async function applyInterfaceLanguage(preference, catalog) {
   const language = languages.find(item => item.id === preference.active);
   if (!language) throw new Error(translate("请选择支持的界面语言。"));
-  setMessages(catalog ?? await prepareInterfaceLanguage(language.id), language.id === "en" ? englishRuntimeMessage : undefined);
+  const messages = catalog ?? await prepareInterfaceLanguage(language.id);
+  setMessages(language.id === "ru" ? { ...russianRuntime, ...messages } : messages,
+    runtimeDetail[language.id]);
   document.documentElement.lang = language.id;
   document.documentElement.dir = language.rtl ? "rtl" : "ltr";
   state = { language: preference.language, active: language.id };

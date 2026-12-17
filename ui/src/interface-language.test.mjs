@@ -166,6 +166,111 @@ test("English translates controller diagnostics without changing explicit locali
   assert.equal(localizeBackendMessage(report), report);
 });
 
+test("English and Russian translate the full network report including nested proxy errors", async () => {
+  const { setMessages } = await import("./message-catalog.mjs");
+  const { englishRuntimeMessage } = await import("./english-runtime.mjs");
+  const { runtimeTemplateLookup } = await import("./runtime-templates.mjs");
+  const { localizeBackendMessage } = await import("./backend-message.mjs");
+  const proxyEvidence = "环境未能完成代理出口查询（检测通道 HTTP 503，连接代理节点超时），尚不能确认代理连接可用";
+  const summary = `联网检查未通过：终端检测通道未能确认。${proxyEvidence}。在网络与代理设置中确认节点已应用并能连接；再重新检测。外网保持关闭。`;
+  const timeout = "连接代理节点失败：连接代理节点超时，它的端口没有应答；主检测服务、AWS 备用服务、Akamai 备用服务、IP 直连检测服务、ipify 备用服务、GeoJS 备用服务：通过所选代理查询出口 IP失败：连接在返回完整结果前中断。请检查网络与代理，再重新检测。本机到该节点的网络不通，或节点已下线；请检查本机网络以及该节点的地址和端口，或切换节点。外网保持关闭。（代码 node.connect.timeout）";
+  const exitEvidence = `出口采样不完整，无法确认配置范围（宿主：${timeout}；虚拟机终端：检测通道返回 HTTP 503（连接代理节点超时），未取得出口地址；浏览器：检测通道返回 HTTP 503（连接代理节点超时），未取得出口地址）`;
+  const dns = "DNS 检测通道没有返回响应";
+  const dnsSummary = `联网检查未通过：DNS 与解析约束未能确认。终端已取得出口 IP。${dns}。检查 DNS 配置、代理连通性与环境组件。外网保持关闭。`;
+  const localeEvidence = "客机进程与系统的时区和语言读回结果符合已应用配置；配置的语言环境已在客机中生成并可加载；进程与系统时区文件的实际 UTC 偏移均符合已应用时区";
+  const truncated = `联网检查未通过：终端检测通道未能确认。${proxyEvidence}。在网络与`;
+  const guestMismatch = '系统读回结果与已应用配置不一致：配置的语言环境 "en_US.UTF-8" 未在客机中生成（locale -a 中没有 en_US.utf8）；实际 UTC 偏移与时区不一致（期望 +3600 秒，实际 +0 秒）';
+  const browserMismatch = '时区不一致（期望 "Europe/Paris"，实际 "UTC"）；语言不一致（期望 "fr-FR"，实际 "en-US"）';
+  const samples = [summary, proxyEvidence, timeout, exitEvidence, dns, `终端已取得出口 IP。${dns}`, dnsSummary,
+    localeEvidence, truncated, guestMismatch, browserMismatch, "正在通过固定检测通道检查代理与 DNS…",
+    "正在读取隔离浏览器的实际配置…", "正在演练代理失败；现有代理进程保持运行…", "正在核对静态 IP 或动态地区范围…"];
+
+  for (const id of ["en", "ru"]) {
+    const locale = JSON.parse(read(`./locales/${id}.json`));
+    const runtime = id === "ru" ? JSON.parse(read("./russian-runtime.json")) : {};
+    setMessages({ ...runtime, ...locale }, id === "en" ? englishRuntimeMessage : runtimeTemplateLookup(runtime));
+    try {
+      for (const sample of samples) {
+        assert.doesNotMatch(localizeBackendMessage(sample), /\p{Script=Han}/u, id);
+      }
+      assert.match(localizeBackendMessage(summary), /HTTP 503/, id);
+      const detail = localizeBackendMessage(exitEvidence);
+      assert.equal((detail.match(/HTTP 503/g) || []).length, 2, id);
+      assert.match(detail, /AWS.*Akamai.*ipify.*GeoJS/, id);
+      assert.match(detail, /\(node\.connect\.timeout\)/, id);
+      assert.match(localizeBackendMessage(localeEvidence), /UTC/, id);
+      assert.match(localizeBackendMessage(truncated), /HTTP 503/, id);
+      assert.match(localizeBackendMessage(guestMismatch), /en_US\.UTF-8.*en_US\.utf8.*\+3600.*\+0/, id);
+      assert.match(localizeBackendMessage(browserMismatch), /Europe\/Paris.*UTC.*fr-FR.*en-US/, id);
+    } finally {
+      setMessages({});
+    }
+  }
+  for (const sample of samples) assert.equal(localizeBackendMessage(sample), sample);
+});
+
+test("English and Russian translate account, browser, and Desktop API errors", async () => {
+  const { setMessages, translate } = await import("./message-catalog.mjs");
+  const { englishRuntimeMessage } = await import("./english-runtime.mjs");
+  const { httpErrorMessage } = await import("./error-message.mjs");
+  const sources = {
+    "/claude-accounts": ["claude_accounts", "claude_accounts_http", "claude_accounts_usage",
+      "claude_accounts_discovery", "claude_account_identity", "account_network"],
+    "/claude-account-browsers": ["account_browser"],
+    "/desktop-instances": ["account_desktops", "desktop_registry", "claude_desktop"],
+    "/cli/sessions/example/account": ["claude_switch"],
+  };
+  const invalidBrowser = "账号浏览器配置无效，请从备份恢复";
+  const entries = Object.entries(sources).flatMap(([path, files]) =>
+    files.flatMap(file => [...read(`../../internal/workbench/${file}.go`)
+      .matchAll(/\b(?:errors\.New\(\s*|http\.Error\(w,\s*)("(?:[^"\\\n]|\\.)*")/g)]
+      .map(([, literal]) => [path, JSON.parse(literal)]))
+      .filter(([, message]) => /\p{Script=Han}/u.test(message)));
+  assert.ok(entries.some(([path, message]) => path === "/claude-accounts" && message === invalidBrowser));
+
+  const browserError = (message) => httpErrorMessage("/claude-accounts", 400, message + "\n", "text/plain; charset=utf-8", "GET", translate);
+  const locales = [
+    [JSON.parse(read("./locales/en.json")), englishRuntimeMessage,
+      "The account’s browser configuration is invalid. Restore it from a backup."],
+    [{ ...JSON.parse(read("./russian-runtime.json")), ...JSON.parse(read("./locales/ru.json")) }, undefined,
+      "Некорректная конфигурация браузера аккаунта. Восстановите её из резервной копии."],
+  ];
+  try {
+    for (const [catalog, runtime, expected] of locales) {
+      setMessages(catalog, runtime);
+      assert.equal(browserError(invalidBrowser), expected);
+      for (const [path, message] of entries) {
+        assert.doesNotMatch(httpErrorMessage(path, 400, message, "text/plain", "GET", translate),
+          /\p{Script=Han}/u, `${path}: ${message}`);
+      }
+    }
+  } finally {
+    setMessages({});
+  }
+  assert.equal(browserError(invalidBrowser), invalidBrowser);
+});
+
+test("SSH host key warnings from the connector are translated in English and Russian", async () => {
+  const { setMessages } = await import("./message-catalog.mjs");
+  const { englishRuntimeMessage } = await import("./english-runtime.mjs");
+  const { localizeBackendMessage } = await import("./backend-message.mjs");
+  const source = read("../../internal/remotehost/connector.go");
+  const warnings = [...source.matchAll(/Code: "host_key_(?:unknown|changed)", Message: ("[^"]+")/g)]
+    .map(([, literal]) => JSON.parse(literal));
+  assert.equal(warnings.length, 2);
+  const russian = { ...JSON.parse(read("./russian-runtime.json")), ...JSON.parse(read("./locales/ru.json")) };
+  try {
+    setMessages(JSON.parse(read("./locales/en.json")), englishRuntimeMessage);
+    assert.match(localizeBackendMessage(warnings[0]), /^Verify the SSH host key fingerprint/);
+    assert.match(localizeBackendMessage(warnings[1]), /SSH host key has changed/);
+    setMessages(russian);
+    assert.match(localizeBackendMessage(warnings[0]), /сверьте отпечаток ключа хоста SSH/);
+    assert.match(localizeBackendMessage(warnings[1]), /^Ключ хоста SSH изменился/);
+  } finally {
+    setMessages({});
+  }
+});
+
 test("English translates controller download labels and guest download messages", async () => {
   const { setMessages } = await import("./message-catalog.mjs");
   const { englishRuntimeMessage } = await import("./english-runtime.mjs");
