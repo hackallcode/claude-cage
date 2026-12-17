@@ -70,6 +70,11 @@ export const browserControlFailureCodes = [
 ];
 
 export const backendMessageKeys = [
+  "直连列表最多支持 128 个 IPv4 地址或 CIDR 网段。回环、链路本地和环境保留地址不可直连",
+  "请输入有效的 HTTPS 直连 IP 订阅地址",
+  "无法通过当前代理下载直连 IP 订阅，请检查订阅地址和代理",
+  "直连订阅必须包含有效的 IPv4 地址或 CIDR 网段，每行一条",
+  "正在下载直连 IP 订阅…",
   ...browserSSHFailureCodes,
   ...browserControlFailureCodes,
   // A running VM whose base share unmounted. Restart is not implied.

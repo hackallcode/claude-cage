@@ -3799,5 +3799,16 @@
   "设置已保存，但代理核心未能按所选出口网卡重新绑定，外网保持关闭：{0}": "Réglages enregistrés, mais le cœur du proxy n'a pas pu se lier à la carte de sortie choisie. L'accès externe reste fermé : {0}",
   "{0}（未启用）": "{0} (désactivée)",
   "{0}（无 IPv4）": "{0} (sans IPv4)",
-  "{0}（不存在）": "{0} (absente)"
+  "{0}（不存在）": "{0} (absente)",
+  "直连 IP 白名单": "Adresses IP autorisées en accès direct",
+  "每行填写一个 IPv4 地址或 CIDR 网段": "Une adresse IPv4 ou une plage CIDR par ligne",
+  "新规则允许所有 TCP 端口。列表内地址使用宿主机网络直连，目标可看到宿主机的出口 IP。": "Les nouvelles règles autorisent tous les ports TCP. Les connexions aux adresses de la liste passent par le réseau de l’hôte, dont le destinataire voit l’IP publique.",
+  "直连列表最多支持 128 个 IPv4 地址或 CIDR 网段。回环、链路本地和环境保留地址不可直连": "Saisissez jusqu’à 128 adresses IPv4 ou plages CIDR. Les adresses de bouclage, de lien local et réservées par l’environnement sont exclues.",
+  "直连 IP 订阅地址": "URL de l’abonnement aux IP directes",
+  "通过当前代理下载 HTTPS 文本列表，其中的 IPv4 地址和网段会加入手动列表。": "Cage télécharge la liste texte HTTPS via le proxy actif et ajoute ses adresses et plages IPv4 à la liste manuelle.",
+  "更新直连 IP 订阅": "Actualiser l’abonnement aux IP directes",
+  "请输入有效的 HTTPS 直连 IP 订阅地址": "Saisissez une URL HTTPS valide pour l’abonnement aux IP directes.",
+  "无法通过当前代理下载直连 IP 订阅，请检查订阅地址和代理": "Impossible de télécharger l’abonnement via le proxy actif. Vérifiez l’URL et le proxy.",
+  "直连订阅必须包含有效的 IPv4 地址或 CIDR 网段，每行一条": "L’abonnement doit contenir des adresses IPv4 ou des plages CIDR valides, une par ligne.",
+  "正在下载直连 IP 订阅…": "Téléchargement de l’abonnement aux IP directes…"
 }

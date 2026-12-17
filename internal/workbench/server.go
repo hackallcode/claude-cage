@@ -636,8 +636,9 @@ func (s *Server) proposed(w http.ResponseWriter, r *http.Request) (savedProfile,
 func (s *Server) proposedWithOptions(w http.ResponseWriter, r *http.Request) (savedProfile, bool, bool) {
 	var input struct {
 		Settings
-		LegacyLoginPreference *bool `json:"reuse_claude_login,omitempty"` // Accept older clients without changing login isolation.
-		SaveStaticDraft       bool  `json:"save_static_draft"`
+		LegacyLoginPreference       *bool `json:"reuse_claude_login,omitempty"` // Accept older clients without changing login isolation.
+		SaveStaticDraft             bool  `json:"save_static_draft"`
+		RefreshDirectIPSubscription bool  `json:"refresh_direct_ip_subscription"`
 	}
 	// Older clients omit preferences introduced after their release.
 	s.mu.Lock()
@@ -659,6 +660,8 @@ func (s *Server) proposedWithOptions(w http.ResponseWriter, r *http.Request) (sa
 		input.DNSFallbackURLs = current.DNS.FallbackURLs()
 		input.DNSPublicFallback = current.DNS.PublicFallback
 		input.DNSBootstrapURLs = current.DNS.BootstrapURLs()
+		input.DirectIPs = current.DirectIPs
+		input.DirectIPSubscription = current.DirectIPSubscription
 	}
 	if !readJSON(w, r, &input) {
 		return savedProfile{}, false, false
@@ -675,6 +678,9 @@ func (s *Server) proposedWithOptions(w http.ResponseWriter, r *http.Request) (sa
 	if err != nil {
 		requestError(w, err)
 		return savedProfile{}, false, false
+	}
+	if input.RefreshDirectIPSubscription {
+		c.DirectIPSubscriptionRules, p.DirectIPSubscriptionRules = "", ""
 	}
 	return savedProfile{c, p}, input.SaveStaticDraft, true
 }
@@ -803,10 +809,15 @@ func (s *Server) restore(w http.ResponseWriter, r *http.Request) {
 		requestError(w, errors.New("没有可恢复的配置"))
 		return
 	}
-	// The saved configuration does not carry this switch; the preferences
-	// saved with it do. Without it a restored switch is written back while
-	// the environment keeps running with the other setting.
+	// These egress settings are serialized with the preferences.
 	v.Config.TLSClientHelloSplit = v.Preferences.TLSClientHelloSplit
+	if v.Config.DirectIPs, e = cage.NormalizeDirectIPs(v.Preferences.DirectIPs); e != nil {
+		requestError(w, e)
+		return
+	}
+	v.Preferences.DirectIPs = v.Config.DirectIPs
+	v.Config.DirectIPSubscription = v.Preferences.DirectIPSubscription
+	v.Config.DirectIPSubscriptionRules = v.Preferences.DirectIPSubscriptionRules
 	s.launchRequest(w, r, "restore", func() error {
 		if err := s.apply(v, false); err != nil {
 			return err

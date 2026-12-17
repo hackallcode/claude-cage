@@ -140,9 +140,10 @@ func lockedJob(job Job) lockedAgentJob {
 
 func (s *Server) agentSettings(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Patch           map[string]json.RawMessage `json:"patch"`
-		DryRun          bool                       `json:"dry_run"`
-		SaveStaticDraft bool                       `json:"save_static_draft"`
+		Patch                       map[string]json.RawMessage `json:"patch"`
+		DryRun                      bool                       `json:"dry_run"`
+		SaveStaticDraft             bool                       `json:"save_static_draft"`
+		RefreshDirectIPSubscription bool                       `json:"refresh_direct_ip_subscription"`
 	}
 	if !readJSON(w, r, &in) {
 		return
@@ -161,7 +162,7 @@ func (s *Server) agentSettings(w http.ResponseWriter, r *http.Request) {
 		s.saveBrowserHome(w, r, value)
 		return
 	}
-	if len(in.Patch) == 0 {
+	if len(in.Patch) == 0 && !in.RefreshDirectIPSubscription {
 		http.Error(w, "patch must contain at least one setting", 400)
 		return
 	}
@@ -190,6 +191,9 @@ func (s *Server) agentSettings(w http.ResponseWriter, r *http.Request) {
 			return savedProfile{}, err
 		}
 		c, p, err := proposedSettings(input, old, s.profile)
+		if in.RefreshDirectIPSubscription {
+			c.DirectIPSubscriptionRules, p.DirectIPSubscriptionRules = "", ""
+		}
 		return savedProfile{Config: c, Preferences: p}, err
 	}
 	// Validate even when a different job is running; the real mutation reloads

@@ -37,6 +37,10 @@ type Config struct {
 	// TLSClientHelloSplit is loaded from workbench.json beside this file so
 	// older versions with DisallowUnknownFields on config.json stay compatible.
 	TLSClientHelloSplit bool `json:"-"`
+	// DirectIPs is the optional host-side TCP routing policy in workbench.json.
+	DirectIPs                 string `json:"-"`
+	DirectIPSubscription      string `json:"-"`
+	DirectIPSubscriptionRules string `json:"-"`
 }
 
 func DefaultConfig() Config {
@@ -66,20 +70,31 @@ func Load(path string) (Config, error) {
 	if c.DNS, err = loadDNSOptions(filepath.Dir(path)); err != nil {
 		return c, err
 	}
-	c.TLSClientHelloSplit = loadTLSClientHelloSplit(filepath.Dir(path))
+	prefs := loadEgressPreferences(filepath.Dir(path))
+	c.TLSClientHelloSplit = prefs.TLSClientHelloSplit
+	if c.DirectIPs, err = NormalizeDirectIPs(prefs.DirectIPs); err != nil {
+		return c, err
+	}
+	c.DirectIPSubscription = prefs.DirectIPSubscription
+	c.DirectIPSubscriptionRules = prefs.DirectIPSubscriptionRules
 	c.GuestProfile, err = guestprofile.Load(filepath.Dir(path))
 	return c, err
 }
 
-func loadTLSClientHelloSplit(dir string) bool {
-	var prefs struct {
-		TLSClientHelloSplit bool `json:"tls_client_hello_split"`
-	}
+type egressPreferences struct {
+	TLSClientHelloSplit       bool   `json:"tls_client_hello_split"`
+	DirectIPs                 string `json:"direct_ips"`
+	DirectIPSubscription      string `json:"direct_ip_subscription"`
+	DirectIPSubscriptionRules string `json:"direct_ip_subscription_rules"`
+}
+
+func loadEgressPreferences(dir string) egressPreferences {
+	var prefs egressPreferences
 	data, err := os.ReadFile(filepath.Join(dir, "workbench.json"))
 	if err != nil || len(data) > 1<<20 || json.Unmarshal(data, &prefs) != nil {
-		return false
+		return egressPreferences{}
 	}
-	return prefs.TLSClientHelloSplit
+	return prefs
 }
 
 func (c Config) Validate() error {

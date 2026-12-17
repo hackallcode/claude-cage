@@ -556,11 +556,11 @@ func (n *nodeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dst, err := netip.ParseAddrPort(r.Host)
-	if r.Method != "CONNECT" || err != nil || !n.raw.Allows("tcp", dst) {
+	if r.Method != "CONNECT" || err != nil || !n.raw.allowsGuest("tcp", dst) {
 		http.Error(w, "denied", 403)
 		return
 	}
-	upstream, err := n.raw.DialContext(ctx, "tcp", dst.String())
+	upstream, err := n.raw.dialGuestTCP(ctx, dst)
 	if err != nil {
 		http.Error(w, "unavailable", 502)
 		return

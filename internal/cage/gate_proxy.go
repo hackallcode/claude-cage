@@ -17,7 +17,7 @@ import (
 )
 
 // GateProxy adapts explicit HTTP proxy clients to the existing egress gate.
-// It never uses host DNS or a direct transport, and exposes no gate controls.
+// It exposes no gate controls and resolves names through the gate's DNS.
 // token is a dedicated workload credential, not the upstream proxy credential.
 func GateProxy(gate *EgressGate, token string) (http.Handler, error) {
 	if len(token) != 64 || strings.Trim(token, "0123456789abcdef") != "" {

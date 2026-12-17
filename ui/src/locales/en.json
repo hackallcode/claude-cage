@@ -3799,5 +3799,16 @@
   "设置已保存，但代理核心未能按所选出口网卡重新绑定，外网保持关闭：{0}": "Settings were saved, but the proxy core could not rebind to the selected outbound interface. Internet access stays blocked: {0}",
   "{0}（未启用）": "{0} (down)",
   "{0}（无 IPv4）": "{0} (no IPv4)",
-  "{0}（不存在）": "{0} (missing)"
+  "{0}（不存在）": "{0} (missing)",
+  "直连 IP 白名单": "Direct IP allowlist",
+  "每行填写一个 IPv4 地址或 CIDR 网段": "One IPv4 address or CIDR range per line",
+  "新规则允许所有 TCP 端口。列表内地址使用宿主机网络直连，目标可看到宿主机的出口 IP。": "New rules allow all TCP ports. Connections to listed addresses use the host network directly, exposing the host’s outbound IP to the destination.",
+  "直连列表最多支持 128 个 IPv4 地址或 CIDR 网段。回环、链路本地和环境保留地址不可直连": "Enter up to 128 IPv4 addresses or CIDR ranges. Loopback, link-local, and addresses reserved by the environment are unavailable.",
+  "直连 IP 订阅地址": "Direct IP subscription URL",
+  "通过当前代理下载 HTTPS 文本列表，其中的 IPv4 地址和网段会加入手动列表。": "Cage downloads the HTTPS text list through the active proxy and adds its IPv4 addresses and ranges to the manual list.",
+  "更新直连 IP 订阅": "Refresh direct IP subscription",
+  "请输入有效的 HTTPS 直连 IP 订阅地址": "Enter a valid HTTPS URL for the direct IP subscription.",
+  "无法通过当前代理下载直连 IP 订阅，请检查订阅地址和代理": "The direct IP subscription couldn’t be downloaded through the active proxy. Check the URL and proxy.",
+  "直连订阅必须包含有效的 IPv4 地址或 CIDR 网段，每行一条": "The subscription must contain valid IPv4 addresses or CIDR ranges, one per line.",
+  "正在下载直连 IP 订阅…": "Downloading the direct IP subscription…"
 }

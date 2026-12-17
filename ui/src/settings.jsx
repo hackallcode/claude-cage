@@ -141,6 +141,7 @@ export function SettingsPanel({
       exit_policy: canonicalExitPolicy(value.exit_policy),
     };
     if (!copy.egress_interface) delete copy.egress_interface;
+    if (!copy.direct_ips) delete copy.direct_ips;
     if (!copy.auto_dismiss_host_terminals) delete copy.auto_dismiss_host_terminals;
     return JSON.stringify(copy);
   };
@@ -163,7 +164,9 @@ export function SettingsPanel({
       : Array.isArray(draft[k]) || Array.isArray(current[k])
         ? JSON.stringify(draft[k] ?? []) !== JSON.stringify(current[k] ?? [])
         : draft[k] !== current[k],
-  );
+  ) || (draft.direct_ips || "") !== (current.direct_ips || "")
+    || (draft.direct_ip_subscription || "") !== (current.direct_ip_subscription || "");
+  const hasDirectIPSubscription = Boolean(draft.direct_ip_subscription?.trim());
   const busy =
     Boolean(status.job?.running) || Boolean(status.storage_recovery?.required) || probing || submitting || Boolean(jobId);
   // Project folders of the other guest systems are always read directly.
@@ -227,7 +230,7 @@ export function SettingsPanel({
       setProbing(false);
     }
   };
-  const save = async ({ saveStaticDraft = false } = {}) => {
+  const save = async ({ saveStaticDraft = false, refreshDirectIPSubscription = false } = {}) => {
     if (busy) return;
     if (saveStaticDraft) {
       if (
@@ -239,7 +242,7 @@ export function SettingsPanel({
       )
         return;
     } else if (
-      environmentChanged &&
+      (environmentChanged || refreshDirectIPSubscription) &&
       status.vm_running &&
       !(await onConfirm({
         title: "应用设置并重启环境？",
@@ -255,6 +258,7 @@ export function SettingsPanel({
       const payload = { ...draft };
       delete payload.browser_home_url;
       if (saveStaticDraft) payload.save_static_draft = true;
+      if (refreshDirectIPSubscription) payload.refresh_direct_ip_subscription = true;
       const result = await api("/settings", payload);
       setJobId(result.id);
     } catch (e) {
@@ -447,6 +451,55 @@ export function SettingsPanel({
                     showProbe={false}
                   />
                 </section>
+                <details className="settings-disclosure-card">
+                  <summary>
+                    <Globe2 size={15} />
+                    <span>{tr("直连 IP 白名单")}</span>
+                    <ChevronDown size={15} className="settings-disclosure-chevron" />
+                  </summary>
+                  <div className="settings-disclosure-body">
+                    <label>
+                      {tr("每行填写一个 IPv4 地址或 CIDR 网段")}
+                      <textarea
+                        rows={4}
+                        dir="ltr"
+                        placeholder={"192.168.1.0/24\n10.0.0.20"}
+                        value={draft.direct_ips || ""}
+                        onChange={(e) => update("direct_ips", e.target.value)}
+                        aria-describedby="direct-ips-help"
+                        spellCheck={false}
+                      />
+                    </label>
+                    <p id="direct-ips-help">
+                      {tr("新规则允许所有 TCP 端口。列表内地址使用宿主机网络直连，目标可看到宿主机的出口 IP。")}
+                    </p>
+                    <label>
+                      {tr("直连 IP 订阅地址")}
+                      <input
+                        type="url"
+                        dir="ltr"
+                        placeholder="https://"
+                        value={draft.direct_ip_subscription || ""}
+                        onChange={(e) => update("direct_ip_subscription", e.target.value)}
+                        aria-describedby="direct-ip-subscription-help"
+                        spellCheck={false}
+                      />
+                    </label>
+                    <p id="direct-ip-subscription-help">
+                      {tr("通过当前代理下载 HTTPS 文本列表，其中的 IPv4 地址和网段会加入手动列表。")}
+                    </p>
+                    {hasDirectIPSubscription && (
+                      <button
+                        type="button"
+                        className="quiet-button"
+                        disabled={busy || changed}
+                        onClick={() => save({ refreshDirectIPSubscription: true })}
+                      >
+                        {tr("更新直连 IP 订阅")}
+                      </button>
+                    )}
+                  </div>
+                </details>
                 <details className="settings-disclosure-card">
                   <summary>
                     <SlidersHorizontal size={15} />

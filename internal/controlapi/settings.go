@@ -48,7 +48,11 @@ type Preferences struct {
 	// automatic selection, which remains the default. A name is used exactly:
 	// if that NIC is missing, down, or has no routable IPv4, egress stays
 	// closed instead of switching to another NIC.
-	EgressInterface string `json:"egress_interface"`
+	EgressInterface      string `json:"egress_interface"`
+	DirectIPs            string `json:"direct_ips,omitempty"`
+	DirectIPSubscription string `json:"direct_ip_subscription,omitempty"`
+	// The validated list is kept with its URL on disk and omitted from settings responses.
+	DirectIPSubscriptionRules string `json:"direct_ip_subscription_rules,omitempty"`
 }
 
 type Settings struct {

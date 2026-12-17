@@ -827,6 +827,14 @@ func (s *Server) applyWithOptions(v savedProfile, validate, saveStaticDraft bool
 	v.Config.ProxyURL, v.Config.ProxyRevision = old.ProxyURL, old.ProxyRevision
 	// The guest identity lives outside settings and is loaded anew on each read.
 	v.Config.GuestProfile = old.GuestProfile
+	if v.Config.DirectIPSubscription != "" && v.Config.DirectIPSubscriptionRules == "" {
+		s.setMessage("正在下载直连 IP 订阅…")
+		rules, err := s.downloadDirectIPSubscription(s.operationContext(), v.Config.DirectIPSubscription)
+		if err != nil {
+			return err
+		}
+		v.Config.DirectIPSubscriptionRules, v.Preferences.DirectIPSubscriptionRules = rules, rules
+	}
 	s.mu.Lock()
 	oldPrefs := s.preferences
 	resumeVersion := s.safety.pauseVersion
@@ -835,7 +843,15 @@ func (s *Server) applyWithOptions(v savedProfile, validate, saveStaticDraft bool
 	}
 	wasReady := vmAlive(s.profile, s.environmentDir())
 	s.mu.Unlock()
-	changed := old != v.Config || oldPrefs.AutoTimezone != v.Preferences.AutoTimezone || oldPrefs.AutoLanguage != v.Preferences.AutoLanguage
+	proxyCandidate := v.Config
+	proxyCandidate.DirectIPs = old.DirectIPs
+	proxyCandidate.DirectIPSubscription = old.DirectIPSubscription
+	proxyCandidate.DirectIPSubscriptionRules = old.DirectIPSubscriptionRules
+	exitSettingsChanged := old != proxyCandidate || oldPrefs.AutoTimezone != v.Preferences.AutoTimezone || oldPrefs.AutoLanguage != v.Preferences.AutoLanguage
+	directSettingsChanged := old.DirectIPs != v.Config.DirectIPs ||
+		(old.DirectIPSubscription == "") != (v.Config.DirectIPSubscription == "") ||
+		old.DirectIPSubscriptionRules != v.Config.DirectIPSubscriptionRules
+	changed := exitSettingsChanged || directSettingsChanged
 	oldEgress := oldPrefs.EgressInterface
 	newEgress := v.Preferences.EgressInterface
 	if newEgress != "" && newEgress != oldEgress {
@@ -848,7 +864,7 @@ func (s *Server) applyWithOptions(v savedProfile, validate, saveStaticDraft bool
 	}
 	egressChanged := oldEgress != newEgress
 	var pendingStaticDraftErr error
-	if changed && validate && old.RequireManagedProxy(s.profile) == nil {
+	if exitSettingsChanged && validate && old.RequireManagedProxy(s.profile) == nil {
 		s.setMessage("正在验证新出口，现有环境保持运行…")
 		ctx := s.operationContext()
 		loc, observed, e := s.probeCandidateLocation(ctx, old, v.Config, v.Preferences)
@@ -902,8 +918,10 @@ func (s *Server) applyWithOptions(v savedProfile, validate, saveStaticDraft bool
 		}
 	}
 	if changed {
-		if err := s.resumeNetworkIntentAt(resumeVersion); err != nil {
-			return err
+		if exitSettingsChanged {
+			if err := s.resumeNetworkIntentAt(resumeVersion); err != nil {
+				return err
+			}
 		}
 		if s.operationContext().Err() != nil {
 			return s.operationContext().Err()

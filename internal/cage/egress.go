@@ -26,8 +26,8 @@ import (
 	"golang.org/x/net/proxy"
 )
 
-// Egress has one upstream and no direct fallback. It lives in the hostagent,
-// outside the VM. The guest never receives the upstream credentials.
+// Egress has one upstream with no direct fallback. Explicit direct rules apply
+// only to guest TCP. The guest never receives the upstream credentials.
 type Egress struct {
 	upstream *url.URL
 	dnsURLs  []string
@@ -40,6 +40,8 @@ type Egress struct {
 	clientMu         sync.Mutex
 	client           *http.Client
 	public           netguard.Policy
+	directIPs        directIPRules
+	directNetworks   directIPNetworks
 	connect          proxy.ContextDialer
 	splitClientHello bool
 }
@@ -118,12 +120,25 @@ func NewEgress(c Config) (*Egress, error) {
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}
+	rules, err := parseDirectIPs(c.DirectIPs)
+	if err != nil {
+		return nil, err
+	}
+	var networks directIPNetworks
+	if c.DirectIPSubscription != "" && c.DirectIPSubscriptionRules != "" {
+		networks, err = parseDirectIPNetworks(c.DirectIPSubscriptionRules)
+		if err != nil {
+			return nil, err
+		}
+	}
 	u, _ := url.Parse(c.ProxyURL)
 	e := &Egress{
 		upstream:         u,
 		dnsURLs:          c.DNSEndpoints(),
 		connect:          &net.Dialer{Timeout: 20 * time.Second, KeepAlive: 30 * time.Second},
 		splitClientHello: c.TLSClientHelloSplit,
+		directIPs:        rules,
+		directNetworks:   networks,
 	}
 	e.client = &http.Client{
 		Timeout: 20 * time.Second,
@@ -170,6 +185,21 @@ func (e *Egress) Allows(network string, dst netip.AddrPort) bool {
 	return network == "tcp" && dst.Addr().Unmap().Is4() && e.public.Allows(network, dst)
 }
 
+func (e *Egress) allowsGuest(network string, dst netip.AddrPort) bool {
+	return e.Allows(network, dst) || (network == "tcp" && e.allowsDirect(dst))
+}
+
+func (e *Egress) allowsDirect(dst netip.AddrPort) bool {
+	return e.directIPs.allows(dst) || e.directNetworks.allows(dst)
+}
+
+func (e *Egress) dialGuestTCP(ctx context.Context, dst netip.AddrPort) (net.Conn, error) {
+	if e.allowsDirect(dst) {
+		return e.connect.DialContext(ctx, "tcp4", dst.String())
+	}
+	return e.DialContext(ctx, "tcp", dst.String())
+}
+
 type bufferedConn struct {
 	net.Conn
 	reader *bufio.Reader
@@ -200,8 +230,8 @@ func proxyConnectionError(ctx context.Context, action string, err error) error {
 	return usererror.Wrap(action, err, "请检查代理；请求不会改为直连。")
 }
 
-// DialContext is used for all guest TCP connections and DoH. DNS names are
-// passed to the proxy without resolving them on the host.
+// DialContext always uses the proxy. DNS names are passed to it without
+// resolving them on the host. DoH and exit verification use this path.
 func (e *Egress) DialContext(ctx context.Context, network, addr string) (net.Conn, error) {
 	if network != "tcp" && network != "tcp4" && network != "tcp6" {
 		return nil, errors.New("cage permits TCP only")

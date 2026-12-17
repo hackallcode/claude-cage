@@ -3799,5 +3799,16 @@
   "设置已保存，但代理核心未能按所选出口网卡重新绑定，外网保持关闭：{0}": "Dejinta waa la kaydiyay, laakiin xudunta wakiilka kuma xirmin kaarka bixitaanka ee la doortay. Gelitaanka dibadda wuu xiran yahay: {0}",
   "{0}（未启用）": "{0} (dansan)",
   "{0}（无 IPv4）": "{0} (IPv4 maqan)",
-  "{0}（不存在）": "{0} (ma jiro)"
+  "{0}（不存在）": "{0} (ma jiro)",
+  "直连 IP 白名单": "Cinwaannada IP ee loo oggol yahay xiriir toos ah",
+  "每行填写一个 IPv4 地址或 CIDR 网段": "Hal cinwaan IPv4 ama shabakad CIDR halkii sadar",
+  "新规则允许所有 TCP 端口。列表内地址使用宿主机网络直连，目标可看到宿主机的出口 IP。": "Xeerarka cusub waxay oggolaadaan dhammaan dekedaha TCP. Cinwaannada liiska ku jira waxay si toos ah u maraan shabakadda kombiyuutarka, bartilmaameedkuna wuxuu arkaa IP-ga dadweynaha ee kombiyuutarka.",
+  "直连列表最多支持 128 个 IPv4 地址或 CIDR 网段。回环、链路本地和环境保留地址不可直连": "Geli ilaa 128 cinwaan IPv4 ama shabakad CIDR. Cinwaannada loopback, link-local iyo kuwa deegaanku u xafiday lama adeegsan karo.",
+  "直连 IP 订阅地址": "URL-ka isdiiwaangelinta IP-ga tooska ah",
+  "通过当前代理下载 HTTPS 文本列表，其中的 IPv4 地址和网段会加入手动列表。": "Cage waxay liiska qoraalka HTTPS ku soo dejisaa wakiilka shaqaynaya, waxayna cinwaannada iyo kala duwanaanta IPv4 ku dartaa liiska gacanta.",
+  "更新直连 IP 订阅": "Cusboonaysii isdiiwaangelinta IP-ga tooska ah",
+  "请输入有效的 HTTPS 直连 IP 订阅地址": "Geli URL HTTPS sax ah oo loogu talagalay isdiiwaangelinta IP-ga tooska ah.",
+  "无法通过当前代理下载直连 IP 订阅，请检查订阅地址和代理": "Isdiiwaangelinta lagama soo dejin karin wakiilka shaqaynaya. Hubi URL-ka iyo wakiilka.",
+  "直连订阅必须包含有效的 IPv4 地址或 CIDR 网段，每行一条": "Isdiiwaangelintu waa inay leedahay cinwaanno IPv4 ama shabakado CIDR oo sax ah, halkii sadar mid.",
+  "正在下载直连 IP 订阅…": "Isdiiwaangelinta IP-ga tooska ah ayaa la soo dejinayaa…"
 }
