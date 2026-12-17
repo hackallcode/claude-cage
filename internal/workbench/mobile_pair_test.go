@@ -91,8 +91,15 @@ func TestDesktopPhonePairingLifecycle(t *testing.T) {
 		s.handler().ServeHTTP(w, r)
 		return w
 	}
-	s.preferences.MobileRelay = origin
 	serve(s)
+	for _, relay := range []string{"", mobilelink.OfficialRelay, mobilelink.OfficialRelay + ".:443"} {
+		s.preferences.MobileRelay = relay
+		w := manage(s, "POST")
+		if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "请先保存自建中继地址") {
+			t.Fatalf("pairing without a custom relay %q returned HTTP %d: %s", relay, w.Code, w.Body.String())
+		}
+	}
+	s.preferences.MobileRelay = origin
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 
