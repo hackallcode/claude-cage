@@ -57,6 +57,13 @@ func (c Config) Fingerprint() string {
 	if c.TLSClientHelloSplit {
 		h.Write([]byte("\ntls_client_hello_split=1"))
 	}
+	if c.DirectIPs != "" {
+		h.Write([]byte("\ndirect_ips=" + c.DirectIPs))
+	}
+	if c.DirectIPSubscription != "" {
+		h.Write([]byte("\ndirect_ip_subscription_rules="))
+		h.Write([]byte(c.DirectIPSubscriptionRules))
+	}
 	return hex.EncodeToString(h.Sum(nil))
 }
 

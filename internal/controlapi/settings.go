@@ -51,7 +51,11 @@ type Preferences struct {
 	// EgressInterface is the host NIC the proxy core binds to. Empty means
 	// automatic selection. Save the picker's selection, which is the
 	// interface name plus a local identity check for tunnels only.
-	EgressInterface string `json:"egress_interface"`
+	EgressInterface      string `json:"egress_interface"`
+	DirectIPs            string `json:"direct_ips,omitempty"`
+	DirectIPSubscription string `json:"direct_ip_subscription,omitempty"`
+	// The validated list is kept with its URL on disk and omitted from settings responses.
+	DirectIPSubscriptionRules string `json:"direct_ip_subscription_rules,omitempty"`
 }
 
 type Settings struct {

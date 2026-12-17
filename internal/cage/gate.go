@@ -343,8 +343,7 @@ func (g *EgressGate) Allows(network string, dst netip.AddrPort) bool {
 	if active && g.state.Mode == GateChecking && network == "tcp" && dst.String() == DiagnosticAddress {
 		return true
 	}
-	public := g.raw.Allows(network, dst)
-	if active && g.state.Mode == GateOpen && public {
+	if active && g.state.Mode == GateOpen && g.raw.allowsGuest(network, dst) {
 		return true
 	}
 	switch network {
@@ -407,20 +406,27 @@ func (g *EgressGate) DialContext(ctx context.Context, network, addr string) (net
 	if addr == DiagnosticAddress {
 		return g.dialDiagnostic(ctx)
 	}
-	if !g.raw.Allows("tcp", dst) {
+	if !g.raw.allowsGuest("tcp", dst) {
 		return nil, ErrGateClosed
 	}
-	return g.dialDNS(ctx, network, addr)
+	return g.dialOpen(ctx, func(ctx context.Context) (net.Conn, error) {
+		return g.raw.dialGuestTCP(ctx, dst)
+	})
 }
 
-// Shared guarded dial; the resolver is the only caller allowed to supply names.
 func (g *EgressGate) dialDNS(ctx context.Context, network, addr string) (net.Conn, error) {
+	return g.dialOpen(ctx, func(ctx context.Context) (net.Conn, error) {
+		return g.raw.DialContext(ctx, network, addr)
+	})
+}
+
+func (g *EgressGate) dialOpen(ctx context.Context, dial func(context.Context) (net.Conn, error)) (net.Conn, error) {
 	ctx, done, epoch, err := g.operation(ctx, false)
 	if err != nil {
 		return nil, err
 	}
 	defer done()
-	c, err := g.raw.DialContext(ctx, network, addr)
+	c, err := dial(ctx)
 	if err != nil {
 		return nil, err
 	}
