@@ -20,6 +20,7 @@ import {
   isRemoteClient,
   runtimeURL,
 } from "./client-context.mjs";
+import { localizeBackendMessage } from "./backend-message.mjs";
 import { translate, useTranslation } from "./interface-language.mjs";
 import { nativeChooserMatches, runNativeDesktopChooser } from "./desktop-file-routing.mjs";
 
@@ -45,7 +46,7 @@ export function useDownloadNotifications(
         observed.current.add(item.id);
       if (item.state === "failed" && previous.current.get(item.id)?.state !== "failed")
         onStatus(
-          translate("“{0}”未能保存：{1}", item.name, item.error ? translate(item.error) : translate("请在下载列表中重试")),
+          translate("“{0}”未能保存：{1}", item.name, item.error ? localizeBackendMessage(item.error, translate) : translate("请在下载列表中重试")),
         );
       if (
         (item.target === "desktop" || sharedBrowserFile) &&
@@ -59,7 +60,7 @@ export function useDownloadNotifications(
           onStatus(translate("“{0}”已保存到下载暂存目录", item.name));
       }
       if (item.openError && previous.current.get(item.id)?.openError !== item.openError)
-        onStatus(`“${item.name}”${item.openError}`, "error");
+        onStatus(translate("“{0}”：{1}", item.name, localizeBackendMessage(item.openError, translate)), "error");
       if (
         nativeAvailable() &&
         !uploading &&
@@ -395,8 +396,8 @@ export function BrowserDownloads({
                         max={item.totalBytes > 0 ? item.totalBytes : 1}
                       />
                     )}
-                    {item.error && <p role="status">{item.error}</p>}
-                    {item.openError && <p role="status">{item.openError}</p>}
+                    {item.error && <p role="status">{localizeBackendMessage(item.error, tr)}</p>}
+                    {item.openError && <p role="status">{localizeBackendMessage(item.openError, tr)}</p>}
                     {(item.state === "saved" || item.retryable) && (
                       <div className="download-actions">
                         {(item.state === "saved" ||

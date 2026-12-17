@@ -1,5 +1,24 @@
-export const desktopTitle = (a) =>
-  a.number ? `#${String(a.number).padStart(2, "0")} ${a.label}` : a.label;
+import { translate, translateRuntimeDetail } from "./message-catalog.mjs";
+
+export function accountDisplayLabel(account) {
+  const { id, label, email, account_id, browser_profile, account_bound, label_origin } = account;
+  // Older controllers send the label without its origin. Account browsers
+  // already reserve the pending label until the first successful sign-in.
+  const legacyGenerated = !label_origin && (
+    (browser_profile && !email && !account_bound && label === "待登录账号")
+    || (!account_id && id === "default" && label === "默认 Desktop")
+    || (!account_id && id && id !== "default" && label === "待登录 Desktop")
+  );
+  if (label_origin === "generated" || legacyGenerated) {
+    return translateRuntimeDetail(translate(label));
+  }
+  return label || email || "";
+}
+
+export function desktopTitle(account) {
+  const label = accountDisplayLabel(account);
+  return account.number ? `#${String(account.number).padStart(2, "0")} ${label}` : label;
+}
 
 // Older hosts can return separate browser and Desktop aliases. Both views
 // use the owning account's name, including when the display ID differs.
@@ -79,8 +98,8 @@ export function soleDesktopInstance(catalog) {
 
 export function flatDesktopTooltip(instance, defaultLabel = "默认 Desktop") {
   if (!instance) return "Claude Desktop";
-  const label = (instance.label || "").trim();
-  const hasDetail = Boolean(instance.number > 0 || (label && label !== defaultLabel && label !== "默认 Desktop"));
+  const label = accountDisplayLabel(instance).trim();
+  const hasDetail = instance.number > 0 || (label && (instance.label_origin === "custom" || (label !== defaultLabel && label !== "默认 Desktop")));
   return hasDetail ? `Claude Desktop · ${desktopTitle(instance)}` : "Claude Desktop";
 }
 

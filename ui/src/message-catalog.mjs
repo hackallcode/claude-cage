@@ -1,6 +1,12 @@
 let messages = {};
+let runtimeDetail;
 
-export function setMessages(catalog) {
+export function translateRuntimeDetail(source) {
+  return runtimeDetail ? runtimeDetail(source) : source;
+}
+
+export function setMessages(catalog, detail) {
+  runtimeDetail = detail;
   messages = catalog;
 }
 

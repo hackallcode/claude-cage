@@ -27,6 +27,7 @@ type desktopEntry struct {
 	ID                string `json:"id"`
 	Number            uint32 `json:"number"`
 	Label             string `json:"label"`
+	LabelOrigin       string `json:"label_origin,omitempty"`
 	Running           bool   `json:"running"`
 	Dedicated         bool   `json:"dedicated"`
 	BrowserLabel      string `json:"browser_label,omitempty"`

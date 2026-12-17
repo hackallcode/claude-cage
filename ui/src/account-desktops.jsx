@@ -208,7 +208,7 @@ export function useAccountDesktops(onShow, onHide, notify, confirm, visible, rev
           await new Promise((resolve) => setTimeout(resolve, 500));
           job = await api("/agent/jobs/" + job.id);
         }
-        if (job.error || job.canceled) throw new Error(translate(job.error || "操作已取消"));
+        if (job.error || job.canceled) throw new Error(localizeBackendMessage(job.error || "操作已取消"));
       }
       // A cold start assigns a new generation. Mount only that display,
       // otherwise the catalog refresh immediately tears down its first stream.
@@ -302,11 +302,8 @@ export function DesktopList({ model, disabled, selected, defaultRunning = false,
     const isSoleRunning = isDefaultSole ? isDefaultRunning : Boolean(sole.running);
     const isSolePending = pending === (sole?.id || "default");
     const flatSelected = Boolean(selected);
-    const hasCustomDefault = Boolean(
-      isDefaultSole &&
-        sole &&
-        (sole.number > 0 || (sole.label && sole.label !== tr("默认 Desktop") && sole.label !== "默认 Desktop")),
-    );
+    const tooltip = flatDesktopTooltip(sole, tr("默认 Desktop"));
+    const hasCustomDefault = isDefaultSole && tooltip !== "Claude Desktop";
     const showStop = isSoleRunning && (isDefaultSole ? Boolean(onDefaultStop) : true);
     const openSole = () => {
       if (isDefaultSole) onDefault();
@@ -322,7 +319,7 @@ export function DesktopList({ model, disabled, selected, defaultRunning = false,
           <button
             type="button"
             className="sidebar-link"
-            title={flatDesktopTooltip(sole, tr("默认 Desktop"))}
+            title={tooltip}
             aria-current={flatSelected ? "page" : undefined}
             disabled={Boolean(pending) || disabled}
             onClick={openSole}

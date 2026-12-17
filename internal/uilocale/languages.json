@@ -13,5 +13,6 @@
   {"id":"am","name":"አማርኛ","windowsInstallerId":1118},
   {"id":"so","name":"Soomaali","windowsInstallerId":1143},
   {"id":"ti","name":"ትግርኛ","windowsInstallerId":1139},
-  {"id":"fr","name":"Français","windowsInstallerId":1036}
+  {"id":"fr","name":"Français","windowsInstallerId":1036},
+  {"id":"en","name":"English","windowsInstallerId":1033}
 ]

@@ -132,7 +132,7 @@ func (list *claudeAccountList) desktopEntry(id string) desktopEntry {
 	var entry desktopEntry
 	if a := list.displayOwner(id); a != nil {
 		entry = desktopEntry{
-			ID: id, AccountID: a.ID, Number: a.Number, Label: a.Label,
+			ID: id, AccountID: a.ID, Number: a.Number, Label: a.Label, LabelOrigin: "custom",
 
 			BrowserProfile:    a.hasBrowser() && a.BrowserInstanceID == id,
 			BrowserStandalone: a.BrowserInstanceID == id && a.DesktopInstanceID != id,
@@ -149,10 +149,10 @@ func (list *claudeAccountList) desktopEntry(id string) desktopEntry {
 		if id == "default" {
 			label = "默认 Desktop"
 		}
-		entry = desktopEntry{ID: id, Label: label}
+		entry = desktopEntry{ID: id, Label: label, LabelOrigin: "generated"}
 	}
 	if custom := list.DesktopLabels[id]; custom != "" {
-		entry.Label = custom
+		entry.Label, entry.LabelOrigin = custom, "custom"
 	}
 	return entry
 }
@@ -757,7 +757,7 @@ func (s *Server) desktopCatalog(w http.ResponseWriter, r *http.Request) {
 		add("default")
 	}
 	for _, a := range list.Accounts {
-		e := desktopEntry{ID: a.ID, AccountID: a.ID, Number: a.Number, Label: a.Label, Running: observed[a.DesktopInstanceID].Running}
+		e := desktopEntry{ID: a.ID, AccountID: a.ID, Number: a.Number, Label: a.Label, LabelOrigin: "custom", Running: observed[a.DesktopInstanceID].Running}
 		accounts = append(accounts, e)
 		if a.hasBrowser() && a.BrowserInstanceID != a.DesktopInstanceID {
 			add(a.BrowserInstanceID)

@@ -17,6 +17,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { api, native, nativeAvailable } from "./api";
+import { localizeBackendMessage } from "./backend-message.mjs";
 import { setClientContext } from "./client-context.mjs";
 import { Modal } from "./modal";
 import { applyInterfaceLanguage } from "./interface-language.mjs";
@@ -165,7 +166,7 @@ export function ClientRoot({ children }) {
     <div className="client-shell">
       {error && (
         <div className="client-error error-message" role="alert">
-          {tr(error)}
+          {localizeBackendMessage(error, tr)}
           <button onClick={reconnect}>{tr("重新连接")}</button>
         </div>
       )}
@@ -796,14 +797,14 @@ function Environment({ context, refresh, children }) {
               )}
               {error && !decision && !stop && !remove && (
                 <p className="error-message" role="alert">
-                  {tr(error)}
+                  {localizeBackendMessage(error, tr)}
                 </p>
               )}
               {connection?.state === "failed" &&
                 (!connectionHostID || connectionHostID === selected) && (
                   <div className="ssh-connection" role="alert">
                     <strong>
-                      {connection.message || tr("连接失败，请重试。")}
+                      {localizeBackendMessage(connection.message, tr) || tr("连接失败，请重试。")}
                     </strong>
                     {pinnedFailure && (
                       <>
@@ -819,7 +820,7 @@ function Environment({ context, refresh, children }) {
                           onClick={() => act("trust", trust)}
                         >
                           <ShieldCheck size={15} />
-                          {tr("我已核对指纹，信任此主机")}
+                          <span>{tr("我已核对指纹，信任此主机")}</span>
                         </button>
                       </>
                     )}
@@ -831,7 +832,7 @@ function Environment({ context, refresh, children }) {
                 </p>
               )}
               {!decision && (candidate || (!gateway && verifying)) && (
-                <>
+                <div className="ssh-candidate-actions">
                   {candidate?.connection?.state === "connected" && !busy && (
                     <button
                       onClick={() => act("verify", () => verified(candidate))}
@@ -847,7 +848,7 @@ function Environment({ context, refresh, children }) {
                   >
                     {tr("取消此次连接")}
                   </button>
-                </>
+                </div>
               )}
             </div>
           </aside>
@@ -883,7 +884,7 @@ function Environment({ context, refresh, children }) {
                 )}
               {!showHosts && error && (
                 <p className="error-message" role="alert">
-                  {tr(error)}
+                  {localizeBackendMessage(error, tr)}
                 </p>
               )}
               <div className="environment-actions">
@@ -912,7 +913,7 @@ function Environment({ context, refresh, children }) {
               {busy === "local" && <p role="status">{tr("正在连接本机工作台…")}</p>}
               {!showHosts && candidate?.connection?.state === "failed" && (
                 <p role="alert" className="error-message">
-                  {candidate.connection.message}
+                  {localizeBackendMessage(candidate.connection.message, tr)}
                 </p>
               )}
             </div>
@@ -975,7 +976,7 @@ function Environment({ context, refresh, children }) {
         >
           <div className="ssh-dialog-body">
             <p>{tr("移除“")}{remove.name}{tr("”的本机连接配置？云端文件和任务会保留。")}</p>
-            {error && <p role="alert">{tr(error)}</p>}
+            {error && <p role="alert">{localizeBackendMessage(error, tr)}</p>}
           </div>
         </Modal>
       )}
@@ -1036,7 +1037,7 @@ function Environment({ context, refresh, children }) {
             )}
             {error && (
               <p role="alert" className="error-message">
-                {tr(error)}
+                {localizeBackendMessage(error, tr)}
               </p>
             )}
             {unlockButton}
@@ -1079,7 +1080,7 @@ function Environment({ context, refresh, children }) {
             {busy === "stop" && <p role="status">{tr("正在停止本机环境…")}</p>}
             {error && (
               <p role="alert" className="error-message">
-                {tr(error)}
+                {localizeBackendMessage(error, tr)}
               </p>
             )}
             {unlockButton}

@@ -29,12 +29,19 @@ func TestMobileCLIRecoveryDoesNotReplayAndChangesEpoch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if !old.DefaultTitle || old.Title != newCLISessionTitle {
+		t.Fatalf("new session missing its default title: %+v", old.mobileSummary)
+	}
 	lookup, err := s.mobileCLI.record(s.profile, id)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if lookup.CLIID == id {
 		t.Fatal("caller selected the runtime transcript ID")
+	}
+	list, err := s.mobileCLI.summaries(s.profile, map[string]bool{project: true}, false)
+	if err != nil || len(list) != 1 || !list[0].DefaultTitle {
+		t.Fatalf("could not identify the default title from disk: %+v, %v", list, err)
 	}
 	lookup.Turns = append(lookup.Turns, mobileTurn{ID: uuid.NewString(), Prompt: "test accepted request", Status: "running"})
 	lookup.Resume = true
@@ -55,6 +62,9 @@ func TestMobileCLIRecoveryDoesNotReplayAndChangesEpoch(t *testing.T) {
 	}
 	if recovered.Generation == old.Generation || recovered.Turns[0].Status != "interrupted" {
 		t.Fatal("unfinished turn was not reconciled")
+	}
+	if recovered.DefaultTitle {
+		t.Fatal("a started session's title is conversation content")
 	}
 	message, _ := json.Marshal(map[string]string{"request_id": lookup.Turns[0].ID, "text": lookup.Turns[0].Prompt})
 	if rep := request(s, "POST", url+"/messages", s.origin, string(message), true); rep.Code != 200 {

@@ -344,7 +344,8 @@ func (s *Server) terminalSummaries() []map[string]any {
 			continue
 		}
 		item["custom_title"], item["pinned"], item["metadata_set"] = record.CustomTitle, record.Pinned, record.MetadataSet
-		item["title"] = record.snapshot().Title
+		view := record.summary()
+		item["title"], item["default_title"] = view.Title, view.DefaultTitle
 	}
 	return list
 }

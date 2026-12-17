@@ -5,6 +5,8 @@ import { InlineSelect } from "./inline-select";
 import "./cli-sessions.css";
 import { activeInterfaceLanguage, translate, useTranslation } from "./interface-language.mjs";
 import { reconcileSessionSnapshot, retainArchivedSelection, startSessionPolling } from "./cli-session-state.mjs";
+import { cliSessionTitle } from "./workspace-state.mjs";
+import { localizeBackendMessage } from "./backend-message.mjs";
 
 export const desktopSessionRequest = (path, options = {}) => api("/cli" + path, options.body, undefined, {}, options);
 export const sessionsChanged = () => window.dispatchEvent(new Event("cage-cli-sessions-changed"));
@@ -108,7 +110,8 @@ export function ArchivedSessions({ request = desktopSessionRequest, ready, onRes
         sessionsChanged();
       }
       setBulkConfirm(null);
-      if (failures.length) setError(translate("{0} 个会话处理失败：{1}", failures.length, failures.map(({session,message}) => translate("“{0}”：{1}", session.title || translate("新会话"), message)).join("; ")));
+      if (failures.length) setError(translate("{0} 个会话处理失败：{1}", failures.length, failures.map(({session,message}) =>
+        translate("“{0}”：{1}", cliSessionTitle(session, translate), localizeBackendMessage(message))).join("; ")));
       if (operation === "restore") for (const id of completed) onRestored?.(id);
     } finally { setBusy(false); setProgress(null); }
   };
@@ -131,7 +134,7 @@ export function ArchivedSessions({ request = desktopSessionRequest, ready, onRes
   for (const session of sessions || []) {
     if (selectedProject && session.workspace !== selectedProject) continue;
     if (filter === "pinned" && !session.pinned || filter === "deleting" && !session.deleting) continue;
-    if (search && !(session.title + " " + session.workspace).toLocaleLowerCase().includes(search)) continue;
+    if (search && ![cliSessionTitle(session, tr), session.workspace].join(" ").toLocaleLowerCase().includes(search)) continue;
     if (!groups.has(session.workspace)) groups.set(session.workspace, []);
     groups.get(session.workspace).push(session);
   }
@@ -171,7 +174,7 @@ export function ArchivedSessions({ request = desktopSessionRequest, ready, onRes
       <div className="archived-session-actions"><button className="archive-button" disabled={busy} onClick={() => setBulkConfirm(null)}>{tr("取消")}</button>
         <button className="archive-button archive-delete" disabled={busy || !ready} onClick={() => change(bulkConfirm, "purge")}>{tr("永久删除所选会话")}</button></div>
     </div>}
-    {(error || readError) && <div role="alert" className="archive-error">{error || readError}
+    {(error || readError) && <div role="alert" className="archive-error">{error || localizeBackendMessage(readError, tr)}
       {readError && <button className="archive-button" onClick={() => setRevision(value => value + 1)} disabled={busy}>{tr("重新读取")}</button>}
     </div>}
     {!sessions && !readError && <p role="status">{tr("正在读取…")}</p>}
@@ -183,10 +186,11 @@ export function ArchivedSessions({ request = desktopSessionRequest, ready, onRes
         <Folder size={18}/><h3 title={path}>{projectLabel(path)}</h3><span>{items.length}{" " + tr("个会话")}</span></header>
       <div className="archive-project-list">{items.map(session => {
         const date = new Date(session.updated_at);
+        const title = cliSessionTitle(session, tr);
         return <article className="archived-session" key={session.id}>
           <div className="archived-session-row">
-            <ArchiveSelection items={[session]} selected={selected} onToggle={toggleSelection} disabled={busy} label={tr("选择会话 {0}", (session.title || tr("新会话")))} />
-            <div className="archived-session-title"><h4>{session.title || tr("新会话")}</h4>
+            <ArchiveSelection items={[session]} selected={selected} onToggle={toggleSelection} disabled={busy} label={tr("选择会话 {0}", title)} />
+            <div className="archived-session-title"><h4>{title}</h4>
               {!Number.isNaN(date.valueOf()) && <time dateTime={session.updated_at}>{formatArchiveDate(date)}</time>}
             </div>
             <div className="archived-session-actions">
@@ -198,7 +202,7 @@ export function ArchivedSessions({ request = desktopSessionRequest, ready, onRes
           </div>
           {session.deleting && <p className="archive-note">{tr("永久删除尚未完成，连接恢复后可重试。")}</p>}
           {confirming === session.id && <div className="archive-confirm" role="group" aria-label={tr("确认永久删除会话")}>
-            <p>{tr("永久删除“")}{session.title || tr("新会话")}{tr("”及其 Claude Code 原始对话和子代理记录？此操作无法撤销。")}</p>
+            <p>{tr("永久删除“")}{title}{tr("”及其 Claude Code 原始对话和子代理记录？此操作无法撤销。")}</p>
             <div className="archived-session-actions"><button className="archive-button" disabled={busy} onClick={() => setConfirming("")}>{tr("取消")}</button>
               <button className="archive-button archive-delete" disabled={busy || !ready} onClick={() => change([session], "purge")}>{tr("永久删除")}</button></div>
           </div>}

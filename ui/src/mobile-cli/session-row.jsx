@@ -1,6 +1,7 @@
 import { mobileText } from "./language.mjs";
 import React, { useRef, useState } from "react";
 import { useTranslation } from "../interface-language.mjs";
+import { cliSessionTitle } from "../workspace-state.mjs";
 import { Archive, LoaderCircle, MoreHorizontal, Pencil, Pin, PinOff, Terminal } from "lucide-react";
 
 export const sortSessions = (a, b) => Number(Boolean(b.active)) - Number(Boolean(a.active)) || Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) ||
@@ -8,6 +9,7 @@ export const sortSessions = (a, b) => Number(Boolean(b.active)) - Number(Boolean
 
 export function SessionRow({ session, current, disabled, onSelect, onAction, detail }) {
   const tr = useTranslation();
+  const title = cliSessionTitle(session, mobileText);
   const [revealed, setRevealed] = useState(false);
   const [offset, setOffset] = useState(null);
   const gesture = useRef(null);
@@ -27,7 +29,7 @@ export function SessionRow({ session, current, disabled, onSelect, onAction, det
   };
   const toggle = () => { setRevealed(value => !value); setOffset(null); requestAnimationFrame(() => selection.current?.focus()); };
   return <li className="swipe-session" style={{ "--session-reveal": width + "px" }}>
-    <div className="session-actions" role="group" aria-label={mobileText("{0}的操作", session.title || mobileText("新会话"))} hidden={!revealed && offset === null}
+    <div className="session-actions" role="group" aria-label={mobileText("{0}的操作", title)} hidden={!revealed && offset === null}
       onKeyDown={event => { if (event.key === "Escape" || event.key === "ArrowRight") { event.preventDefault(); event.stopPropagation(); setRevealed(false); selection.current?.focus(); } }}>
       <button type="button" aria-label={session.pinned ? mobileText("取消置顶") : mobileText("置顶")} title={session.pinned ? mobileText("取消置顶") : mobileText("置顶")}
         disabled={disabled} onClick={() => onAction("pin", session)}>
@@ -66,14 +68,14 @@ export function SessionRow({ session, current, disabled, onSelect, onAction, det
         if (event.key === "ArrowLeft") { event.preventDefault(); setRevealed(true); }
         if (event.key === "ArrowRight" || event.key === "Escape" && revealed) { event.preventDefault(); event.stopPropagation(); setRevealed(false); }
       }}>
-      <button ref={selection} type="button" className="session-select" aria-label={session.title || mobileText("新会话")} aria-description={session.paused ? tr("已暂停") : undefined} aria-current={current ? "page" : undefined} disabled={disabled}
+      <button ref={selection} type="button" className="session-select" aria-label={title} aria-description={session.paused ? tr("已暂停") : undefined} aria-current={current ? "page" : undefined} disabled={disabled}
         onClick={() => { if (revealed) setRevealed(false); else onSelect(); }}>
-        <Terminal size={15}/><span className="row-detail"><strong>{session.title || mobileText("新会话")}</strong>{detail && <small>{detail}</small>}</span>
+        <Terminal size={15}/><span className="row-detail"><strong>{title}</strong>{detail && <small>{detail}</small>}</span>
         {session.pinned && <Pin size={12} aria-label={mobileText("已置顶")}/>}
         {session.paused ? <small className="session-paused-label">{tr("已暂停")}</small> :
           session.active && <LoaderCircle size={13} className="spin" role="img" aria-label={mobileText("会话正在运行")}/>}
       </button>
-      <button type="button" className="session-more" aria-label={mobileText("{0}的更多操作", session.title || mobileText("新会话"))}
+      <button type="button" className="session-more" aria-label={mobileText("{0}的更多操作", title)}
         aria-expanded={revealed} style={{display:reveal ? "none" : undefined}} disabled={disabled} onClick={toggle}><MoreHorizontal size={17}/></button>
     </div>
   </li>;
@@ -81,7 +83,7 @@ export function SessionRow({ session, current, disabled, onSelect, onAction, det
 
 export function SessionActionDialog({ action, busy, error, onCancel, onSubmit }) {
   const panel = useRef(null);
-  const [title, setTitle] = useState(action.session.title || "");
+  const [title, setTitle] = useState(() => cliSessionTitle(action.session, mobileText));
   const rename = action.kind === "rename";
   React.useEffect(() => { panel.current.showModal(); }, []);
   return <dialog className="session-dialog" ref={panel} aria-label={rename ? mobileText("重命名会话") : mobileText("归档会话")}
@@ -89,7 +91,7 @@ export function SessionActionDialog({ action, busy, error, onCancel, onSubmit })
     <form onSubmit={event => { event.preventDefault(); onSubmit(rename ? {title:title.trim()} : {}); }}>
       <h2>{rename ? mobileText("重命名会话") : mobileText("归档会话？")}</h2>
       {rename ? <label>{mobileText("会话名称")}<input autoFocus value={title} maxLength={100} disabled={busy} onChange={event => setTitle(event.target.value)}/></label>
-        : <p>{mobileText("归档“{0}”会关闭关联终端并保留历史。可以在设置中的“已归档会话”撤销归档。", action.session.title || mobileText("新会话"))}</p>}
+        : <p>{mobileText("归档“{0}”会关闭关联终端并保留历史。可以在设置中的“已归档会话”撤销归档。", title)}</p>}
       {error && <p role="alert" className="session-action-error">{error}</p>}
       <footer><button type="button" disabled={busy} onClick={onCancel}>{mobileText("取消")}</button>
         <button type="submit" disabled={busy || rename && !title.trim()} className="action">{busy ? mobileText("正在保存…") : rename ? mobileText("保存名称") : mobileText("归档会话")}</button></footer>

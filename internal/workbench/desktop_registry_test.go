@@ -105,6 +105,21 @@ func TestDuplicateDesktopReturnsToPreviouslyAuthorizedDefault(t *testing.T) {
 	}
 }
 
+func TestDesktopLabelOriginDistinguishesGeneratedNamesFromAliases(t *testing.T) {
+	id := strings.Repeat("a", 24)
+	list := claudeAccountList{PendingDesktop: id}
+	for _, instance := range []string{"default", id} {
+		entry := list.desktopEntry(instance)
+		if entry.LabelOrigin != "generated" {
+			t.Fatalf("expected a generated label for %s: %+v", instance, entry)
+		}
+		renamed, err := list.renameDesktop(instance, entry.Label)
+		if err != nil || renamed.Label != entry.Label || renamed.LabelOrigin != "custom" {
+			t.Fatalf("expected the same label to be treated as an alias after renaming: %+v, %v", renamed, err)
+		}
+	}
+}
+
 func TestDesktopRenameAndDeletePreserveAccountState(t *testing.T) {
 	account := claudeAccount{
 		ID: strings.Repeat("a", 24), Source: "managed", Number: 4, Label: "工作账号",

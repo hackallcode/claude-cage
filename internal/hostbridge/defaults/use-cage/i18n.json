@@ -58,5 +58,9 @@
   "fr": {
     "displayName": "Contrôler Cage",
     "description": "Permet à Claude de consulter l’état de Cage, d’ajuster l’apparence et les préférences d’affichage, et de gérer les plugins dans un cadre sécurisé."
+  },
+  "en": {
+    "displayName": "Cage Controls",
+    "description": "Let Claude check Cage’s status and adjust display settings. Starting, stopping, or reloading a plugin requires your approval."
   }
 }

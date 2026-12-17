@@ -139,22 +139,43 @@ export function projectGroups(status) {
   return status?.project_groups || (status?.projects || []).map(path => ({ workspace: path, name: projectName(path), folders: [path] }));
 }
 
-export function projectName(path, groups = [], fallback = "新项目") {
+export function projectName(path, groups = [], fallback = "新项目", localize = value => value) {
   if (clientMount.test(path)) {
-    try { return sessionStorage.getItem(path) || "本机共享项目"; }
-    catch { return "本机共享项目"; }
+    try { return sessionStorage.getItem(path) || localize("本机共享项目"); }
+    catch { return localize("本机共享项目"); }
   }
   const group = groups.find(item => item.workspace === path || item.folders.includes(path));
   if (group?.name) return group.name;
-  return folderName(path) || fallback;
+  return folderName(path) || localize(fallback);
+}
+
+export function cliSessionTitle(session, localize) {
+  if (session.custom_title) return session.custom_title;
+  return session.default_title || !session.title ? localize("新会话") : session.title;
+}
+
+export function generatedTabTitle(tab, localize) {
+  if (tab.kind === "browser-settings") return localize("设置");
+  if (tab.kind === "web") {
+    if (tab.login || tab.emailVerification) return localize("账号授权");
+    if (tab.url === "about:blank") return localize("新标签页");
+    if (tab.url?.startsWith("chrome://") && tab.title === "浏览器设置") return localize("浏览器设置");
+    if (tab.url?.startsWith("chrome-extension://") && tab.title === "扩展选项") return localize("扩展选项");
+  }
+  if (tab.historySession) return cliSessionTitle(tab.historySession, localize);
+  if (tab.kind === "terminal" && tab.cli_session_id) return cliSessionTitle(tab, localize);
+  if (tab.kind === "terminal" && !tab.custom_title) {
+    if (tab.terminalKind === "claude-login" && tab.title === "Claude 账号登录") return localize("Claude 账号登录");
+    const shell = /^终端 (\d+)$/.exec(tab.title);
+    if (shell) return `${localize("终端")} ${shell[1]}`;
+  }
+  return tab.custom_title || tab.title;
 }
 
 export function tabName(tab, saved, project, localize = value => value) {
-  const title = tab.terminalKind === "claude-login" && tab.title === "Claude 账号登录"
-    ? localize("Claude 账号登录") : tab.title;
   const name = saved[tab.id]?.title || (tab.kind === "editor"
-    ? `${localize("文件")} · ${tab.workspace ? localize(projectName(tab.workspace)) : project}`
-    : title) || localize("新标签页");
+    ? `${localize("文件")} · ${tab.workspace ? projectName(tab.workspace, [], undefined, localize) : project}`
+    : generatedTabTitle(tab, localize)) || localize("新标签页");
   return tab.incognito ? `${localize("无痕")} · ${name}` : name;
 }
 

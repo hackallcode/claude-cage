@@ -63,6 +63,7 @@ import { ProjectRecovery } from "./project-recovery";
 import { DesktopPanes, browserDisplayKey, useAccountDesktops, usePreviousBrowser } from "./account-desktops";
 import {
   CLAUDE_DESKTOP_UPDATE_CONFIRM,
+  accountDisplayLabel,
   activeDesktopPaneID,
   loginDestination,
   claudeDesktopUpdateEventAction,
@@ -95,6 +96,8 @@ import {
   readProjectAppearances,
   persistProjectAppearance,
   tabName,
+  cliSessionTitle,
+  generatedTabTitle,
   sameState,
   mergeTabs,
   liveBrowserSnapshot,
@@ -542,10 +545,10 @@ function App() {
   };
   const stopDefaultDesktop = async (entry, anchor = null) => {
     if (!(await confirm({
-      title: entry?.label ? tr("关闭 {0}？", desktopTitle(entry)) : "关闭 Claude Desktop？",
+      title: entry?.label ? tr("关闭 {0}？", desktopTitle(entry)) : tr("关闭 Claude Desktop？"),
       privateTitle: entry?.label ? tr("关闭 {0}？", desktopTitle(anonymousDesktop(entry, tr))) : undefined,
-      body: "请先保存应用内的工作。浏览器和 Cage 终端会继续运行。",
-      confirm: "关闭应用",
+      body: tr("请先保存应用内的工作。浏览器和 Cage 终端会继续运行。"),
+      confirm: tr("关闭应用"),
       anchor,
     }))) return;
     try {
@@ -554,7 +557,7 @@ function App() {
         await new Promise((resolve) => setTimeout(resolve, 500));
         job = await api("/agent/jobs/" + job.id);
       }
-      if (job?.error || job?.canceled) throw new Error(job.error || tr("操作已取消"));
+      if (job?.error || job?.canceled) throw new Error(localizeBackendMessage(job.error || "操作已取消", tr));
       setDefaultDesktopRunning(false);
       setDefaultDesktopStopped(true);
       setDefaultDesktopSignal((n) => n + 1);
@@ -803,7 +806,6 @@ function App() {
                 incognito,
                 kind: "web",
                 url,
-                title: "新标签页",
               },
             ],
       );
@@ -1240,7 +1242,7 @@ function App() {
               const updated = await api("/terminals/" + item.id + "/metadata", {
                 ...(saved.title ? {title:saved.title} : {}), pinned:Boolean(saved.pinned),
               });
-              Object.assign(item, {title:updated.title, custom_title:updated.custom_title, pinned:updated.pinned, metadata_set:true});
+              Object.assign(item, {title:updated.title, default_title:updated.default_title, custom_title:updated.custom_title, pinned:updated.pinned, metadata_set:true});
             } catch { /* Keep the existing local label until the host accepts it. */ }
           }
           if (!live) return;
@@ -1598,15 +1600,13 @@ function App() {
       stream.close();
     };
   }, [status?.ready]);
+  const windowTitle = current && current.title !== "新标签页" ? generatedTabTitle(current, tr) : "";
   useEffect(() => {
     if (current && current.kind !== "terminal")
       lastBrowserTab.current = current.id;
-    document.title =
-      (current?.title && current.title !== "新标签页"
-        ? current.title + " · "
-        : "") + "Cage";
+    document.title = windowTitle ? windowTitle + " · Cage" : "Cage";
     if (current && !current.incognito) rememberActive(active);
-  }, [current?.id, current?.url, current?.title, current?.incognito, active, rememberActive]);
+  }, [current?.id, current?.url, windowTitle, current?.incognito, active, rememberActive]);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(""), 4500);
@@ -1883,16 +1883,16 @@ function App() {
     viewingAccountDesktop,
     terminalChoice,
   ]);
-  const project = tr(projectName(contentWorkspace, groups, tr("新项目")));
+  const project = projectName(contentWorkspace, groups, undefined, tr);
   const tabLayoutKey = status?.environment_identity_directory || status?.environment_directory || status?.workspace;
   const metadata = { ...(savedTabs[tabLayoutKey] || {}), ...(privateTabMetadata[tabLayoutKey] || {}) };
   for (const tab of tabs) {
     if (tab.cli_session_id && tab.metadata_set) metadata[tab.id] = {
-      ...metadata[tab.id], title:tab.custom_title || tab.title, pinned:Boolean(tab.pinned),
+      ...metadata[tab.id], title:tab.custom_title, pinned:Boolean(tab.pinned),
     };
   }
   const claudeLabels = new Map(claudeProfiles.accounts?.map((account) => [account.id,
-    claudeProfiles.hideNames ? accountCaption(account, true, tr) : account.label || account.email]));
+    claudeProfiles.hideNames ? accountCaption(account, true, tr) : accountDisplayLabel(account)]));
   const claudeNumbers = new Map(claudeProfiles.accounts?.map(account => [account.id, account.number]));
   const terminalAccountName = (tab) => claudeLabels.get(tab.claude_account_id) ||
     (tab.terminalKind === "claude-login" ? tr("新账号登录") : tab.claude_account_id ? tr("Claude 账号") : "");
@@ -1913,7 +1913,7 @@ function App() {
     const updated = await api("/terminals/" + tab.sessionId + "/metadata", changes);
     terminalListRevision.current++;
     setTabs(list => list.map(item => item.id === tab.id ? {
-      ...item, title:updated.title, custom_title:updated.custom_title, pinned:updated.pinned, metadata_set:true,
+      ...item, title:updated.title, default_title:updated.default_title, custom_title:updated.custom_title, pinned:updated.pinned, metadata_set:true,
     } : item));
   };
   const pinTab = (id) => {
@@ -2042,7 +2042,7 @@ function App() {
         }}
       />
     ) : null;
-    return <TerminalHeader tab={tab} project={tr(projectName(path, groups, tr("新项目")))} metadata={metadata}
+    return <TerminalHeader tab={tab} project={projectName(path, groups, undefined, tr)} metadata={metadata}
       contentWorkspace={path} terminalDetail={detail} terminalDetailHint={tab?.claude_account_source === "default"
         ? "此终端按启动时的普通终端登录标记。若普通终端已换号，请重新打开工作会话确认身份。" : detail}
       accountControl={accountControl}
@@ -2103,7 +2103,7 @@ function App() {
       <AppUpdateDialog updates={appUpdates} onStatus={setStatus} />
       {dialog && (
         <Modal
-          title={dialogTitle(dialog, claudeProfiles.hideNames)}
+          title={tr(dialogTitle(dialog, claudeProfiles.hideNames))}
           anchor={dialog.anchor}
           onClose={dialog.pending ? undefined : () => finishDialog(false)}
           footer={
@@ -2159,7 +2159,7 @@ function App() {
             role={quitting.error ? "alert" : "status"}
           >
             <p>
-              {quitting.error ||
+              {localizeBackendMessage(quitting.error, tr) ||
                 (connectionError
                   ? tr("正在恢复工作台连接，恢复后会继续确认停止结果。")
                   : tr("停止完成后 Cage 会自动退出。取消自动退出只保留窗口，环境仍会停止。"))}
@@ -2302,7 +2302,7 @@ function App() {
             onSessionAccount={setSessionAccount}
             onSessionArchive={archiveSession}
             onSessionPin={pinSession}
-            onSessionRename={session => setRename({id:session.id, title:session.title, session:true})}
+            onSessionRename={session => setRename({id:session.id, title:cliSessionTitle(session, tr), session:true})}
             saved={metadata}
             active={managementPage ? "" : active}
             home={!managementPage && showHome}
@@ -2324,7 +2324,7 @@ function App() {
               { ...savedProjectOrder, [tabLayoutKey]: order }, setSavedProjectOrder)}
             onProjectPin={path => persist("cage-sidebar-project-pins",
               { ...savedProjectPins, [tabLayoutKey]: togglePinnedProject(savedProjectPins[tabLayoutKey], path) }, setSavedProjectPins)}
-            onProjectRename={path => setRename({ id: path, title: projectName(path, groups), project: true, error: "" })}
+            onProjectRename={path => setRename({ id: path, title: projectName(path, groups, undefined, tr), project: true, error: "" })}
             onProjectAppearance={(path, value) =>
               updateProjectAppearance([path], value)}
             onProjectEdit={path => setProjectDialog({ path, mode: "edit" })}
@@ -2480,7 +2480,7 @@ function App() {
             />}
             {status.environment_update_required && !busy && (
               <div className="environment-update-banner" role="status">
-                <span>{status.environment_update_error || tr("环境组件需要更新。请先保存编辑器中的文件。")}</span>
+                <span>{localizeBackendMessage(status.environment_update_error, tr) || tr("环境组件需要更新。请先保存编辑器中的文件。")}</span>
                 <button onClick={() => openSettings("project")}>{tr("查看并更新")}</button>
               </div>
             )}
@@ -2600,7 +2600,7 @@ function App() {
                       <SafetyMessage message={busy
                         ? localizeBackendMessage(status.job.message, tr)
                         : !status.ready
-                          ? status.environment_update_error || "浏览器连接尚未就绪，可以恢复连接或继续使用终端。"
+                          ? status.environment_update_error || tr("浏览器连接尚未就绪，可以恢复连接或继续使用终端。")
                           : status.network_interruption && !status.network_paused
                             ? interruptionReason(status.network_interruption, tr)
                             : tr("{0}。终端与本地文件仍可使用。", networkLabel(network, tr))} />
@@ -2701,7 +2701,7 @@ function App() {
                         <ul className="project-connection-errors">
                           {status.project_errors.map(({ path, message, recovery }) => (
                             <li key={path}>
-                              <strong>{tr(projectName(path, groups))}</strong>
+                              <strong>{projectName(path, groups, undefined, tr)}</strong>
                               <span className="project-error-path">{path}</span>
                               <p>{tr(message)}</p>
                               <ProjectRecovery recovery={recovery} disabled={!status.ready || busy}

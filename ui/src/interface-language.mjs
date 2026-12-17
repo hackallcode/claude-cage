@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import languages from "../../internal/uilocale/languages.json";
+import { englishRuntimeMessage } from "./english-runtime.mjs";
 import { setMessages, translate } from "./message-catalog.mjs";
 
 export { languages, translate };
@@ -33,7 +34,7 @@ export async function prepareInterfaceLanguage(active) {
 export async function applyInterfaceLanguage(preference, catalog) {
   const language = languages.find(item => item.id === preference.active);
   if (!language) throw new Error(translate("请选择支持的界面语言。"));
-  setMessages(catalog ?? await prepareInterfaceLanguage(language.id));
+  setMessages(catalog ?? await prepareInterfaceLanguage(language.id), language.id === "en" ? englishRuntimeMessage : undefined);
   document.documentElement.lang = language.id;
   document.documentElement.dir = language.rtl ? "rtl" : "ltr";
   state = { language: preference.language, active: language.id };

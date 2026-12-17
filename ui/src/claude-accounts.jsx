@@ -6,6 +6,7 @@ import { InlineSelect } from "./inline-select";
 import crabIcon from "./claude-account-crab.svg";
 import "./claude-accounts.css";
 import { activeInterfaceLanguage, translate, useTranslation } from "./interface-language.mjs";
+import { accountDisplayLabel } from "./account-desktop-state.mjs";
 import { localizeBackendMessage } from "./backend-message.mjs";
 import { AccountPrivacyToggle, accountCaption, useAccountPrivacy } from "./account-privacy";
 import { accountRedactor, showText } from "./account-privacy-state.mjs";
@@ -324,7 +325,7 @@ function ProfileCard({ accountBrowsers, profile, index, total, reorderable, drag
   // editor does not reappear with that text when names are shown again.
   useEffect(() => { if (hideNames) { setRenaming(false); setLabel(""); } }, [hideNames]);
   const caption = accountCaption(profile, hideNames, tr);
-  const displayName = hideNames ? caption : profile.label || profile.email;
+  const displayName = hideNames ? caption : accountDisplayLabel(profile);
   const fromTerminal = profile.source === "default";
   const isDraft = !fromTerminal && !profile.email && ["pending", "signed_out", "duplicate"].includes(profile.status);
   const savedLabel = label.trim() || profile.email;
@@ -386,7 +387,7 @@ function ProfileCard({ accountBrowsers, profile, index, total, reorderable, drag
           {active > 0 && <span className="claude-profile-active-chip" title={active + " " + tr("个终端仍在运行")}>{active} {tr("运行中")}</span>}
           {!hideNames && <button type="button" className="icon-button claude-profile-edit" disabled={busy} aria-label={tr("修改 {0} 的备注", (displayName))}
             title={tr("账号备注")}
-            onClick={() => { setLabel(profile.label === profile.email ? "" : profile.label || ""); setRenaming(true); }}><Pencil size={13} /></button>}
+            onClick={() => { setLabel(profile.label === profile.email || displayName !== profile.label ? "" : profile.label || ""); setRenaming(true); }}><Pencil size={13} /></button>}
         </div>}
         <div className="claude-profile-meta">
           <span className="claude-status-pill" data-ready={!profile.code_unlinked && profile.status === "ready"} title={codeStatusTitle}>{profile.code_unlinked ? codeStatusTitle : "Code"}</span>
@@ -604,7 +605,7 @@ export function ClaudeAccountsPanel({ loginInBrowser, openDefaultDesktop, restor
   const cancelDraft = async (profile) => {
     const last = accounts.length === 1;
     const privateTitle = translate("撤销添加「{0}」？", accountCaption(profile, true, tr));
-    if (await onConfirm({ title: store.hideNames ? privateTitle : translate("撤销添加「{0}」？", profile.label), privateTitle,
+    if (await onConfirm({ title: store.hideNames ? privateTitle : translate("撤销添加「{0}」？", accountDisplayLabel(profile)), privateTitle,
       body: last
         ? "这是列表中的最后一个账号。撤销后，新建 Claude 终端会沿用环境原有的登录。虚拟机中的资料会保留。"
         : "此账号会从列表中移除，虚拟机中的资料会保留。",
@@ -614,7 +615,7 @@ export function ClaudeAccountsPanel({ loginInBrowser, openDefaultDesktop, restor
   };
   const removeAccount = async (profile, anchor) => {
     const last = accounts.length === 1;
-    const displayName = store.hideNames ? accountCaption(profile, true, tr) : profile.label || profile.email;
+    const displayName = store.hideNames ? accountCaption(profile, true, tr) : accountDisplayLabel(profile);
     const hasIsolatedDesktop = Boolean(profile.desktop_instance_id && profile.desktop_instance_id !== "default");
     await onConfirm({
       title: translate("删除账号「{0}」？", displayName),
@@ -703,16 +704,16 @@ export function ClaudeAccountsPanel({ loginInBrowser, openDefaultDesktop, restor
       {returnToLogin && <button type="button" onClick={returnToLogin}>{tr("返回登录窗口")}</button>}
       <button type="button" onClick={() => setOpenLoginTerminal(enrollmentID)}>{tr("打开授权终端")}</button>
       <button onClick={() => perform(cancelLogin)}>{tr("取消授权")}</button></div>}
-    {enrollmentID && openLoginTerminal === enrollmentID && <Modal title="Claude 账号登录" wide onClose={() => setOpenLoginTerminal("")}>
+    {enrollmentID && openLoginTerminal === enrollmentID && <Modal title={tr("Claude 账号登录")} wide onClose={() => setOpenLoginTerminal("")}>
       <div className="claude-login-terminal">
         <TerminalView key={enrollmentID} session={{id: enrollmentID, kind: "claude-login"}}
           visible={terminalVisible} onStatus={onStatus} onLoginTab={onLoginTab} />
       </div>
     </Modal>}
-    {(actionError || error) && <p className="account-error" role="alert">{redact(actionError || error)}</p>}
+    {(actionError || error) && <p className="account-error" role="alert">{redact(localizeBackendMessage(actionError || error, tr))}</p>}
     {!enrollmentID && loginNotice && <p className="claude-profile-note" role="status">{redact(localizeBackendMessage(loginNotice, tr))}</p>}
     {detectionError && <p className="account-error" role="alert">{redact(localizeBackendMessage(detectionError, tr))}</p>}
-    {usageUnavailable && !environment && <p className="claude-profile-note" role="status">{redact(usageUnavailable)}</p>}
+    {usageUnavailable && !environment && <p className="claude-profile-note" role="status">{redact(localizeBackendMessage(usageUnavailable, tr))}</p>}
     {!running ? <p className="claude-profile-note">{tr("启动 Cage 环境后可检测普通终端的登录，也可登录新账号。")}</p> :
       detectionStatus === "offline" ? <p className="claude-profile-note">{tr("工作环境就绪后可检测和登录账号。")}</p> :
       detectionStatus === "signed_out" && !accounts?.length && <p className="claude-profile-note">{tr("普通终端尚未登录 Claude 订阅。可在其中运行") + " "}<code>claude auth login</code>{tr("，登录后会在这里出现。")}</p>}

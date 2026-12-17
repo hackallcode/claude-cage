@@ -4,6 +4,7 @@ import { InlineSelect } from "./inline-select";
 import { inSelectPopup } from "./select-popup";
 import "./session-account.css";
 import { useTranslation } from "./interface-language.mjs";
+import { localizeBackendMessage } from "./backend-message.mjs";
 import { AccountPrivacyToggle, accountCaption, useAccountPrivacy } from "./account-privacy";
 import { accountRedactor, showText } from "./account-privacy-state.mjs";
 
@@ -79,7 +80,7 @@ export function SessionAccount({ id, request, onChanged, accountNumbers, account
   if(!view) {
     if(!defaultOpen)return null;
     return <section className="session-account" aria-label={tr("会话账号")}><div className="session-account-options">
-      {error?<p role="alert">{redact(tr(error))}</p>:<p>{tr("正在读取会话…")}</p>}
+      {error?<p role="alert">{redact(localizeBackendMessage(error, tr))}</p>:<p>{tr("正在读取会话…")}</p>}
     </div></section>;
   }
   if(!view.supported) {
@@ -112,9 +113,9 @@ export function SessionAccount({ id, request, onChanged, accountNumbers, account
       {view.unopened
         ?<p>{tr("原账号：")}{sourceLabel}{tr("。可直接使用同组其他账号继续此会话，原账号历史保留不动。")}</p>
         :<p>{tr("当前账号：")}{sourceLabel}{tr("。会话重连会保持此账号。")}</p>}
-      {session.account_failure && <p role="status">{failures[session.account_failure] || tr("本轮发生错误，原会话已保留")}</p>}
+      {session.account_failure && <p role="status">{tr(failures[session.account_failure] || "本轮发生错误，原会话已保留")}</p>}
       {sessionPaused && <p role="status">{tr("Claude 已暂停，原会话仍占用此账号，请先继续对话")}</p>}
-      {sw && <p role="status">{sw.phase==="completed"?tr("已接续至"):tr("接续目标：")}{hideNames ? tr("Claude 账号") : sw.target_label}{sw.error && ` · ${redact(sw.error)}`}</p>}
+      {sw && <p role="status">{sw.phase==="completed"?tr("已接续至"):tr("接续目标：")}{hideNames ? tr("Claude 账号") : sw.target_label}{sw.error && ` · ${redact(localizeBackendMessage(sw.error, tr))}`}</p>}
       <label>{tr("此会话切换授权")}<InlineSelect aria-label={tr("此会话切换授权")} disabled={switching} aria-disabled={busy || switching} value={view.switch_policy} onValueChange={policy=>change({action:"policy",policy})}>
         <option value="ask">{tr("每次询问")}</option><option value="allow">{tr("额度耗尽后自动接续")}</option><option value="wait">{tr("始终等待原账号")}</option>
       </InlineSelect></label>
@@ -135,7 +136,7 @@ export function SessionAccount({ id, request, onChanged, accountNumbers, account
       {switching && sw.phase!=="starting" && <button disabled={busy || occupied} onClick={()=>change({action:"switch",request_id:sw.id,source_id:view.source_id,target,confirm:true})}>{tr("重试账号交接")}</button>}
       {switching && sw.phase==="preparing" && <button disabled={busy} onClick={()=>change({action:"cancel",request_id:sw.id})}>{tr("取消交接，保留原账号")}</button>}
       {switching && sw.phase==="starting" && <p>{tr("正在等待目标账号连接。请保留当前页面，或从会话列表重新打开。")}</p>}
-      {error && <p role="alert">{redact(tr(error))}</p>}
+      {error && <p role="alert">{redact(localizeBackendMessage(error, tr))}</p>}
     </div>}
   </section>;
 }

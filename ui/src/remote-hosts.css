@@ -16,7 +16,7 @@
 .client-loading { flex:1; display:flex; align-items:center; justify-content:center; gap:12px; color:var(--muted); }
 .client-error { display:flex; align-items:center; gap:12px; justify-content:space-between; margin:12px; }
 .ssh-sidebar { width:var(--sidebar-width); flex:0 0 var(--sidebar-width); min-width:0; }
-.ssh-sidebar-body { overflow:auto; min-height:0; padding-bottom:16px; }
+.ssh-sidebar-body { overflow:auto; min-height:0; padding-bottom:16px; overflow-wrap:anywhere; }
 .ssh-list-heading { margin:12px 0 4px; padding-left:6px; display:flex; align-items:center; justify-content:space-between; color:var(--muted); font-size:.82rem; }
 .ssh-list-heading > span { margin-inline-end:auto; }
 .ssh-list-heading button { flex:none; }
@@ -29,13 +29,20 @@
 .ssh-host-row > span { flex:1; min-width:0; }
 .ssh-host-row strong, .ssh-host-row small { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .ssh-host-row strong { font-weight:550; }.ssh-host-row small { margin-top:1px; color:var(--muted); font-size:.8rem; }
-.ssh-host-actions, .ssh-connection, .ssh-empty { display:grid; gap:10px; margin:14px 2px; }
+.ssh-host-actions, .ssh-connection, .ssh-candidate-actions, .ssh-empty {
+  display:grid;
+  grid-template-columns:minmax(0, 1fr);
+  gap:10px;
+  margin:14px 2px;
+}
 .ssh-host-actions--inline { margin: 0; padding: 8px 10px 10px; border-top: 1px solid var(--line-subtle); gap: 8px; }
 .ssh-host-actions--inline .remote-button-row > button { flex: 1; }
 .ssh-empty p, .ssh-help, .ssh-connection p { margin:0; color:var(--muted); line-height:1.6; font-size:.86rem; }
-.ssh-connection code { font-size:.8rem; word-break:break-all; user-select:text; }
+.ssh-connection code { font-size:.8rem; user-select:text; }
 .ssh-local-action, .ssh-help { border-top:1px solid var(--line); padding-top:13px; margin:18px 0 10px; }
 .ssh-sidebar-body button, .environment-picker button, .ssh-fallback { display:inline-flex; align-items:center; justify-content:center; gap:7px; }
+.ssh-sidebar-body button:not(.ssh-host-row) { min-width:0; max-width:100%; white-space:normal; }
+.ssh-connection button > svg { flex:none; }
 .ssh-sidebar-body .ssh-host-row { justify-content:flex-start; }
 .environment-picker { flex:1; min-width:0; overflow:auto; display:flex; flex-direction:column; padding:20px 24px 32px; background:var(--paper); }
 .environment-picker-header { display:flex; align-items:center; justify-content:flex-end; width:100%; flex:none; }

@@ -1,4 +1,4 @@
-import { translate } from "./message-catalog.mjs";
+import { translate, translateRuntimeDetail } from "./message-catalog.mjs";
 
 const JOB_NAMES = new Set([
   "启动环境",
@@ -647,9 +647,25 @@ export function localizeBackendMessage(message, localize = translate) {
   if ((m = trimmed.match(/^(.+)失败$/)) && JOB_NAMES.has(m[1])) {
     return translateTemplate(localize, "{0}失败", localize(m[1])) ?? trimmed;
   }
+  const proxyFailureHint = "未能通过所选代理建立连接，请检查代理核心与节点状态；外网保持关闭。";
+  if (localize === translate && trimmed.startsWith("代理连接失败：") && trimmed.endsWith(proxyFailureHint)) {
+    const hint = translateRuntimeDetail(proxyFailureHint);
+    if (hint !== proxyFailureHint) {
+      const details = trimmed.slice("代理连接失败：".length, -proxyFailureHint.length);
+      const reports = details.split(/；(?=[^：。；]+：)/).map(report => {
+        const separator = report.indexOf("：");
+        if (separator < 0) return localizeBackendMessage(report, localize);
+        const services = report.slice(0, separator).split("、").map(name => localizeBackendMessage(name, localize));
+        const reason = localizeBackendMessage(report.slice(separator + 1), localize);
+        return `${services.join(", ")}: ${reason}`;
+      });
+      const sentences = reports.map(report => /[.!?]$/.test(report) ? report : report + ".");
+      return `Proxy connection failed: ${sentences.join(" ")} ${hint}`;
+    }
+  }
   if ((m = trimmed.match(/^([^：。]+)失败：([^。]+)。([\s\S]*)$/))) {
     const [, action, reason, next] = m;
-    const translatedAction = localize(action);
+    const translatedAction = localizeBackendMessage(action, localize);
     const translatedReason = localizeBackendMessage(reason, localize);
     const translatedNext = next ? localizeBackendMessage(next, localize) : "";
     if (translatedAction !== action || translatedReason !== reason || (next && translatedNext !== next)) {
@@ -659,5 +675,5 @@ export function localizeBackendMessage(message, localize = translate) {
       return translateTemplate(localize, "{0}失败：{1}。", translatedAction, translatedReason) ?? trimmed;
     }
   }
-  return trimmed;
+  return localize === translate ? translateRuntimeDetail(trimmed) : trimmed;
 }

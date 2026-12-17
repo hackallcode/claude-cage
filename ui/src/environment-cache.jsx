@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { api } from "./api";
+import { localizeBackendMessage } from "./backend-message.mjs";
 import "./environment-cache.css";
 import { activeInterfaceLanguage, translate, useTranslation } from "./interface-language.mjs";
 
@@ -11,6 +12,7 @@ function size(bytes) {
 
 export function EnvironmentCache({ status, onConfirm }) {
   const tr = useTranslation();
+  const detail = message => localizeBackendMessage(message, tr);
   const [disk, setDisk] = useState(null);
   const [diskError, setDiskError] = useState("");
   const [inventory, setInventory] = useState(null);
@@ -68,7 +70,7 @@ export function EnvironmentCache({ status, onConfirm }) {
       const confirmed = await onConfirm({
         title: cleaning ? "清理所选缓存？" : "恢复这批缓存？",
         body: cleaning
-          ? translate("将移动 {0} 项缓存（{1}）到恢复批次。\n{2}。\n账户、登录、会话、项目和持久磁盘保留。恢复副本仍占用空间，客户端下次使用时可能重新生成缓存。", choices.length, size(choices.reduce((total, item) => total + item.bytes, 0)), choices.map(item => translate(item.title)).join(translate("、")))
+          ? translate("将移动 {0} 项缓存（{1}）到恢复批次。\n{2}。\n账户、登录、会话、项目和持久磁盘保留。恢复副本仍占用空间，客户端下次使用时可能重新生成缓存。", choices.length, size(choices.reduce((total, item) => total + item.bytes, 0)), choices.map(item => detail(item.title)).join(translate("、")))
           : "只恢复这批缓存。正在使用的缓存和原位置新生成的数据都会保留，恢复不会覆盖它们。",
         confirm: cleaning ? "清理缓存" : "恢复缓存",
       });
@@ -100,20 +102,20 @@ export function EnvironmentCache({ status, onConfirm }) {
       {disk.available < Math.min(disk.total * 0.05, 1024 ** 3) && <strong>{tr("客机磁盘空间不足")}</strong>}
       <p>{tr("可用空间 {0} / {1}；APT 安装包缓存 {2}", size(disk.available), size(disk.total), size(disk.packages))}</p>
     </div>}
-    {diskError && <p role="alert" className="error-message">{tr(diskError)}</p>}
+    {diskError && <p role="alert" className="error-message">{detail(diskError)}</p>}
     {!status.ready && !status.vm_running && <p className="field-help">{tr("请先启动当前环境。此操作不会扫描本机其他应用的数据。")}</p>}
-    {error && <p role="alert" className="error-message">{tr(error)}</p>}
+    {error && <p role="alert" className="error-message">{detail(error)}</p>}
     {result && <div role="status" className="cache-result">
       <strong>{result.status === "partial" ? tr("部分项目未完成，请查看原因") : result.action === "clean" ? tr("缓存清理完成，恢复副本已保留") : tr("缓存恢复完成")}</strong>
-      {result.outcomes.map(item => <p key={item.id}>{result.titles[item.id] || item.id}：{item.reason}</p>)}
+      {result.outcomes.map(item => <p key={item.id}>{detail(result.titles[item.id] || item.id)} · {detail(item.reason)}</p>)}
     </div>}
     {inventory && <>
-      <p className="field-help">{inventory.notice}</p>
+      <p className="field-help">{detail(inventory.notice)}</p>
       <div className="cache-items">
         {inventory.items.filter(item => item.state !== "absent").map(item => <label className="check-line cache-item" key={item.id}>
-          <input type="checkbox" aria-label={item.title} checked={selected.includes(item.id)} disabled={disabled || item.state !== "ready"}
+          <input type="checkbox" aria-label={detail(item.title)} checked={selected.includes(item.id)} disabled={disabled || item.state !== "ready"}
             onChange={event => setSelected(previous => event.target.checked ? [...previous, item.id] : previous.filter(id => id !== item.id))} />
-          <span><strong>{item.title}</strong><small>{item.location}</small><small>{item.reason}</small></span>
+          <span><strong>{detail(item.title)}</strong><small>{detail(item.location)}</small><small>{detail(item.reason)}</small></span>
           <span className="cache-size">{size(item.bytes)}<small>{item.files}{" " + tr("个文件")}</small></span>
         </label>)}
       </div>
@@ -121,7 +123,7 @@ export function EnvironmentCache({ status, onConfirm }) {
       <p className="field-help">{tr("运行中的客户端、无法确认归属或含链接的目录会保留。清理前会再次核对，预览有效期为 10 分钟。")}</p>
       <div className="cache-protected" aria-label={tr("受保护资料")}>
         <strong>{tr("以下资料保留")}</strong>
-        {inventory.protected.map(item => <p key={item.title}>{item.title}{tr("：发现") + " "}{item.present}{" " + tr("处")}{item.unknown ? tr("，{0} 处无法确认", (item.unknown)) : ""}</p>)}
+        {inventory.protected.map(item => <p key={item.title}>{detail(item.title)}{tr("：发现") + " "}{item.present}{" " + tr("处")}{item.unknown ? tr("，{0} 处无法确认", (item.unknown)) : ""}</p>)}
         <p>{tr("系统凭据库、项目内容和持久磁盘不参与扫描或清理。存在状态不能判断是否已登录，以账户页和客户端实际显示为准。")}</p>
       </div>
       <div className="cache-recovery" aria-label={tr("缓存恢复批次")}>

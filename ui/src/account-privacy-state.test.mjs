@@ -128,7 +128,7 @@ test("account views reset editors and use the masked labels", () => {
 test("open dialogs and dynamic messages follow the switch in the same render", () => {
   const main = read("./main.jsx");
   // Decided while rendering, not in an effect after the hiding commit.
-  assert.match(main, /title=\{dialogTitle\(dialog, claudeProfiles\.hideNames\)\}/);
+  assert.match(main, /title=\{tr\(dialogTitle\(dialog, claudeProfiles\.hideNames\)\)\}/);
   assert.match(main, /claudeProfiles\.hideNames && dialog\.privateTitle\s*\? accountRedactor\(/);
   assert.equal((main.match(/accounts=\{claudeProfiles\.accounts\}/g) || []).length, 2);
   // Every confirmation that names an account or Desktop carries a masked title.
@@ -141,10 +141,10 @@ test("open dialogs and dynamic messages follow the switch in the same render", (
     assert.match(cards, new RegExp(`redact\\(${field.replace(".", "\\.")}\\)`));
   }
   assert.doesNotMatch(cards, /<code>\{notice\.(item|local|shared)\}<\/code>/);
-  assert.match(cards, /\{redact\(actionError \|\| error\)\}/);
+  assert.match(cards, /\{redact\(localizeBackendMessage\(actionError \|\| error, tr\)\)\}/);
   assert.match(cards, /\{redact\(localizeBackendMessage\(detectionError, tr\)\)\}/);
   const session = read("./session-account.jsx");
-  assert.match(session, /\$\{redact\(sw\.error\)\}/);
-  assert.equal((session.match(/\{redact\(tr\(error\)\)\}/g) || []).length, 2);
+  assert.match(session, /\$\{redact\(localizeBackendMessage\(sw\.error, tr\)\)\}/);
+  assert.equal((session.match(/\{redact\(localizeBackendMessage\(error, tr\)\)\}/g) || []).length, 2);
   assert.doesNotMatch(session, /\{tr\(error\)\}|\$\{sw\.error\}/);
 });

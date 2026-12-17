@@ -1,12 +1,12 @@
 // Display rules for the "hide Claude account names" preference. They are kept
 // free of React so the masking can be tested directly; account-privacy.jsx
 // holds the stored preference and its bindings.
-import { desktopTitle } from "./account-desktop-state.mjs";
+import { accountDisplayLabel, desktopTitle } from "./account-desktop-state.mjs";
 
 export function accountCaption(profile, hidden, tr) {
   const number = profile.number ? "#" + String(profile.number).padStart(2, "0") : "";
   if (hidden) return number || tr("Claude 账号");
-  return [number, profile.label || profile.email].filter(Boolean).join(" ");
+  return [number, accountDisplayLabel(profile)].filter(Boolean).join(" ");
 }
 
 // A masked Desktop keeps a reference to the stored entry, so an action started
@@ -20,7 +20,7 @@ export const originalDesktop = (account) => account?.original || account;
 
 // Rows draw the number inside a small monitor icon. Masked rows repeat it in
 // the text, because the generic name alone does not tell instances apart.
-export const desktopRowLabel = (account) => account.masked ? desktopTitle(account) : account.label;
+export const desktopRowLabel = (account) => account.masked ? desktopTitle(account) : accountDisplayLabel(account);
 
 // Confirmation dialogs that name an account carry a masked title as well. The
 // dialog picks one while rendering, so an open dialog follows the switch.

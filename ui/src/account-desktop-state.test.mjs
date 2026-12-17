@@ -33,6 +33,23 @@ const instanceA = { id: "a".repeat(24), number: 1, label: "工作账号", runnin
 const instanceB = { id: "b".repeat(24), number: 2, label: "备用账号", running: true };
 const defaultDesktop = { id: "default", number: 0, label: "默认 Desktop", running: true };
 
+test("generated desktop labels localize and custom aliases stay as entered", async () => {
+  const { setMessages } = await import("./message-catalog.mjs");
+  const { englishRuntimeMessage } = await import("./english-runtime.mjs");
+  const { default: en } = await import("./locales/en.json", { with: { type: "json" } });
+  const pending = { id: "desktop-1", label: "待登录 Desktop" };
+  setMessages(en, englishRuntimeMessage);
+  try {
+    assert.equal(desktopTitle({ ...defaultDesktop, label_origin: "generated" }), "Default desktop");
+    assert.equal(desktopTitle(pending), "Desktop awaiting sign-in");
+    assert.equal(flatDesktopTooltip(pending), "Claude Desktop · Desktop awaiting sign-in");
+    assert.equal(desktopTitle({ ...defaultDesktop, label_origin: "custom" }), "默认 Desktop");
+    assert.equal(desktopTitle({ ...pending, label_origin: "custom" }), "待登录 Desktop");
+  } finally {
+    setMessages({});
+  }
+});
+
 test("default and independent Desktop split left/right from either entry without duplicating an instance", () => {
   assert.deepEqual(addDesktopBeside([], instanceA, defaultDesktop), [defaultDesktop, instanceA]);
   assert.deepEqual(addDesktopBeside([instanceA], defaultDesktop, defaultDesktop), [defaultDesktop, instanceA]);

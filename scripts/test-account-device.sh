@@ -22,7 +22,7 @@ esac
 source scripts/macos-build-env.sh
 macos_check_toolchain
 xcrun swiftc ${swift_flags[@]+"${swift_flags[@]}"} -O -parse-as-library -framework Security -framework LocalAuthentication \
-  desktop/AccountDevice.swift desktop/AccountDeviceTests.swift -o "$binary"
+  desktop/InterfaceLanguage.swift desktop/AccountDevice.swift desktop/AccountDeviceTests.swift -o "$binary"
 if [[ "${1:-}" == --biometric ]]; then
   codesign --force --sign "$CAGE_SIGNING_IDENTITY" --timestamp=none "$binary"
   signing_team="$(codesign -dv --verbose=4 "$binary" 2>&1 | sed -n 's/^TeamIdentifier=//p')"
