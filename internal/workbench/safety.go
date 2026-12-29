@@ -106,10 +106,10 @@ func (s *Server) gateClient() (*cage.GateClient, error) {
 }
 
 func (s *Server) publishGate(state cage.GateStatus) {
-	s.publishGateWithWait(state, "")
+	s.publishGateObservation(state, "", "")
 }
 
-func (s *Server) publishGateWithWait(state cage.GateStatus, wait string) {
+func (s *Server) publishGateObservation(state cage.GateStatus, reason, wait string) {
 	s.mu.Lock()
 	old := s.safety.Gate
 	if old != nil && old.RunID == state.RunID && old.Epoch > state.Epoch {
@@ -117,10 +117,15 @@ func (s *Server) publishGateWithWait(state cage.GateStatus, wait string) {
 		return
 	}
 	event := s.observeInterruptionLocked(old, state)
-	// A concurrent status poll can publish the same closure first. Attach
-	// its reason to the accepted incident without racing a later transition.
-	if wait != "" && state.Mode == cage.GateClosed && s.safety.interruption != nil {
-		s.safety.interruption.Wait = wait
+	// The gate keeps only a short reason. Attach the full diagnostic even if
+	// a concurrent status poll already published this closure.
+	if incident := s.safety.interruption; incident != nil && state.Mode == cage.GateClosed && state.Epoch == incident.epoch {
+		if reason != "" {
+			incident.Reason = diagnostics.Redact(reason)
+		}
+		if wait != "" {
+			incident.Wait = wait
+		}
 	}
 	s.safety.Gate = &state
 	if state.Mode == cage.GateOpen && state.Report != nil {
@@ -1863,7 +1868,7 @@ func (s *Server) finishSafetyObservation(ctx context.Context, client *cage.GateC
 			return
 		}
 		if e == nil {
-			s.publishGateWithWait(closed, wait)
+			s.publishGateObservation(closed, issue, wait)
 			if recoverable {
 				s.scheduleNetworkRecovery(closed)
 			}

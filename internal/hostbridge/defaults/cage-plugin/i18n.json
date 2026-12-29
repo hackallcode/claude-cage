@@ -58,5 +58,9 @@
   "fr": {
     "displayName": "Rechercher et créer des plugins",
     "description": "Permet à Claude de chercher d’abord un plugin existant sur le marché, puis d’en créer, valider et soumettre un sur mesure si besoin."
+  },
+  "en": {
+    "displayName": "Plugin Workshop",
+    "description": "Let Claude find a plugin in the marketplace or build one for you. Review its code and permissions before installing it."
   }
 }

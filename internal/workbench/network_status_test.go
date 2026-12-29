@@ -139,9 +139,10 @@ func TestNetworkInterruptionKeepsBrowserFailureIfStatusPollPublishesFirst(t *tes
 	closed.Mode, closed.Epoch = cage.GateClosed, 2
 	s.publishGate(open)
 	s.publishGate(closed)
-	s.publishGateWithWait(closed, "browser_check")
+	reason := strings.Repeat("宿主出口采样失败。", 30)
+	s.publishGateObservation(closed, reason, "browser_check")
 	s.publishGate(closed)
-	if got := s.interruptionStatusLocked(time.Now()); got == nil || got.Wait != "browser_check" {
+	if got := s.interruptionStatusLocked(time.Now()); got == nil || got.Wait != "browser_check" || got.Reason != reason {
 		t.Fatalf("status poll lost browser failure: %+v", got)
 	}
 }

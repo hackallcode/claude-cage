@@ -4,7 +4,8 @@ enum CageLanguage {
     private struct Catalog: Decodable {
         let messages: [String: String]
     }
-    // Startup and native preference refresh run on the application thread.
+    // Account requests may read the catalog off the application thread.
+    private static let lock = NSLock()
     private static var messages: [String: String] = [:]
 
     static func refresh() {
@@ -20,14 +21,15 @@ enum CageLanguage {
             let data = output.fileHandleForReading.readDataToEndOfFile()
             process.waitUntilExit()
             if process.terminationStatus == 0 {
-                messages = try JSONDecoder().decode(Catalog.self, from: data).messages
+                let updated = try JSONDecoder().decode(Catalog.self, from: data).messages
+                lock.withLock { messages = updated }
             }
         } catch {
             // An incomplete installation can still display the recovery UI.
         }
     }
 
-    static func text(_ source: String) -> String { messages[source] ?? source }
+    static func text(_ source: String) -> String { lock.withLock { messages[source] ?? source } }
     // Translations are whole sentences; only the {0} detail is inserted, so word order, spacing and punctuation stay per-language.
     static func format(_ source: String, _ detail: String) -> String { text(source).replacingOccurrences(of: "{0}", with: detail) }
 }

@@ -3,10 +3,14 @@ package uilocale
 import (
 	_ "embed"
 	"encoding/json"
+	"runtime"
 )
 
 //go:embed native.json
 var nativeCatalog []byte
+
+//go:embed mac_en.json
+var macEnglish []byte
 
 type NativeLanguage struct {
 	Active   string            `json:"active"`
@@ -22,6 +26,11 @@ func Native(profile string) (NativeLanguage, error) {
 	messages := make(map[string]string)
 	if data, ok := catalogs[active]; ok {
 		if err := json.Unmarshal(data, &messages); err != nil {
+			return NativeLanguage{}, err
+		}
+	}
+	if runtime.GOOS == "darwin" && active == "en" {
+		if err := json.Unmarshal(macEnglish, &messages); err != nil {
 			return NativeLanguage{}, err
 		}
 	}

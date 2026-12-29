@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { api } from "./api";
+import { localizeBackendMessage } from "./backend-message.mjs";
 import "./guest-system-picker.css";
 import { useTranslation } from "./interface-language.mjs";
 
@@ -32,7 +33,7 @@ export function GuestSystemPicker({ system, onChange, onReselect, preserveOnUnmo
     });
     return () => { active = false; if (!preserveOnUnmount) onChange(undefined); };
   }, [onChange, attempt, preserveOnUnmount]);
-  if (!view || !system) return error ? <div className="guest-system-picker"><span role="alert">{tr(error)}</span>
+  if (!view || !system) return error ? <div className="guest-system-picker"><span role="alert">{localizeBackendMessage(error, tr)}</span>
     <button type="button" onClick={() => retry((n) => n + 1)}>{tr("重新检查安装状态")}</button></div> : null;
   if (!view.pending) return null;
   return (
@@ -40,7 +41,7 @@ export function GuestSystemPicker({ system, onChange, onReselect, preserveOnUnmo
       <span>{tr("原安装选择")}</span>
       <strong>{names[view.pending.system] || view.pending.system}</strong>
       {view.available && <small className="guest-install-fields">{tr("此环境保留着早期版本选择的系统镜像，可以继续原安装。镜像通过主机网络下载，遵循主机系统代理或 TUN 设置，不使用 Cage 的客机代理。")}</small>}
-      {view.reason && <small className="guest-install-fields">{view.reason}</small>}
+      {view.reason && <small className="guest-install-fields">{localizeBackendMessage(view.reason, tr)}</small>}
       {view.reselect && <button type="button" className="guest-install-fields" onClick={async () => {
         try {
           await api("/environment/guest-systems", { id: view.pending.id }, "DELETE");
@@ -50,7 +51,7 @@ export function GuestSystemPicker({ system, onChange, onReselect, preserveOnUnmo
           onReselect?.();
         } catch (e) { setError(e.message); }
       }}>{tr("撤销原安装选择，改用 Debian 13")}</button>}
-      {error && <p role="alert" className="guest-install-fields">{tr(error)}</p>}
+      {error && <p role="alert" className="guest-install-fields">{localizeBackendMessage(error, tr)}</p>}
     </div>
   );
 }

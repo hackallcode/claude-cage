@@ -1,4 +1,4 @@
-import { translate } from "./message-catalog.mjs";
+import { formatMessage, translate, translateRuntimeDetail } from "./message-catalog.mjs";
 
 const JOB_NAMES = new Set([
   "修改主机名",
@@ -499,6 +499,18 @@ export const backendMessageKeys = [
   ...JOB_NAMES,
   "{0}失败：{1}。{2}",
   "{0}失败：{1}。",
+  "服务返回 HTTP {0}，尚未取得可识别的具体原因",
+  "在设置中导出诊断包，并附上出错时正在执行的操作。",
+  "打开网页",
+  "刷新网页",
+  "读取浏览器检测结果",
+  "读取浏览器标签页",
+  "粘贴图片",
+  "打开编辑器",
+  "读取浏览器扩展",
+  "执行浏览器操作",
+  "接收浏览器状态",
+  "传递浏览器文件",
   "请检查宿主机到镜像站的网络连接，或稍后继续安装。",
   "请检查宿主机到镜像站的网络连接，或稍后继续安装；已下载的部分会保留，继续安装时从断点续传。",
   "启动前的代理出口检查未通过",
@@ -740,6 +752,116 @@ function translateTemplate(localize, template, ...values) {
   return localize(template, ...values);
 }
 
+function translateDiagnostic(localize, template, ...values) {
+  const translated = translateTemplate(localize, template, ...values);
+  if (translated || localize !== translate) return translated;
+  const runtime = translateRuntimeDetail(template);
+  return runtime === template ? null : formatMessage(runtime, ...values);
+}
+
+function sentence(text) {
+  return /[.!?]$/.test(text) ? text : text + ".";
+}
+
+function localizeProbeReports(source, localize) {
+  return source.split(/；(?=[^：。；]+：)/).map(report => {
+    const separator = report.indexOf("：");
+    if (separator < 0) return sentence(localizeBackendMessage(report, localize));
+    const services = report.slice(0, separator).split("、").map(name => localizeBackendMessage(name, localize));
+    const reason = localizeBackendMessage(report.slice(separator + 1), localize);
+    return `${services.join(", ")}: ${sentence(reason)}`;
+  }).join(" ");
+}
+
+function localizeNetworkEvidence(source, localize) {
+  let match;
+  if ((match = source.match(/^宿主出口采样失败，外网已暂停：([\s\S]+)$/))) {
+    return translateDiagnostic(localize, "宿主出口采样失败，外网已暂停：{0}", localizeBackendMessage(match[1], localize));
+  }
+  // Older gate replies can end mid-report. The first complete reason is
+  // still useful even when the list of probe results was truncated.
+  if ((match = source.match(/^与代理节点握手失败：已向(代理节点|所选代理节点|代理链中的中转节点|代理链中的最终出口节点)发出握手，但没有等到应答，隧道未建立(?:；([^。]*))?(?:。([\s\S]*))?$/))) {
+    const [, node, reports, advice] = match;
+    const reason = translateDiagnostic(localize, "已向{0}发出握手，但没有等到应答，隧道未建立", localizeBackendMessage(node, localize));
+    if (reason) {
+      const details = advice && reports ? localizeProbeReports(reports, localize) : "";
+      const suffix = "（代码 node.handshake.timeout）";
+      const hasCode = advice?.endsWith(suffix);
+      const guidance = hasCode ? advice.slice(0, -suffix.length) : advice;
+      const localizedGuidance = guidance?.split(/(?<=。)/).map(part => localizeBackendMessage(part, localize)).join(" ");
+      return [reason, details, localizedGuidance, hasCode && "(node.handshake.timeout)"].filter(Boolean).join(" ");
+    }
+  }
+  if ((match = source.match(/^环境未能完成代理出口查询（检测通道 HTTP (\d{3})(?:，([^）]+))?），尚不能确认代理连接可用$/))) {
+    return match[2]
+      ? translateDiagnostic(localize, "环境未能完成代理出口查询（检测通道 HTTP {0}，{1}），尚不能确认代理连接可用",
+        match[1], localizeBackendMessage(match[2], localize))
+      : translateDiagnostic(localize, "环境未能完成代理出口查询（检测通道 HTTP {0}），尚不能确认代理连接可用", match[1]);
+  }
+  if ((match = source.match(/^检测通道返回 HTTP (\d{3})(?:（([^）]+)）)?，未取得出口地址$/))) {
+    return match[2]
+      ? translateDiagnostic(localize, "检测通道返回 HTTP {0}（{1}），未取得出口地址",
+        match[1], localizeBackendMessage(match[2], localize))
+      : translateDiagnostic(localize, "检测通道返回 HTTP {0}，未取得出口地址", match[1]);
+  }
+  if ((match = source.match(/^联网检查未通过：(.+?)(未能确认|未通过)。((?:终端已取得出口 IP。)?[^。]+)。(.+)。外网保持关闭。$/))) {
+    const template = match[2] === "未能确认"
+      ? "联网检查未通过：{0}未能确认。{1}。{2}。外网保持关闭。"
+      : "联网检查未通过：{0}未通过。{1}。{2}。外网保持关闭。";
+    return translateDiagnostic(localize, template, localizeBackendMessage(match[1], localize),
+      sentence(localizeBackendMessage(match[3], localize)), sentence(localizeBackendMessage(match[4], localize)));
+  }
+  if ((match = source.match(/^联网检查未通过：([^。]+?)(未能确认|未通过)。((?:终端已取得出口 IP。)?[^。]*)(?:。[^。]*)?$/))) {
+    const template = match[2] === "未能确认"
+      ? "联网检查未通过：{0}未能确认。{1}"
+      : "联网检查未通过：{0}未通过。{1}";
+    const translated = localizeBackendMessage(match[3], localize);
+    const evidence = translated && !/\p{Script=Han}/u.test(translated) ? sentence(translated) : "";
+    return translateDiagnostic(localize, template, localizeBackendMessage(match[1], localize), evidence)?.trim() ?? null;
+  }
+  if ((match = source.match(/^(浏览器配置检查未通过|系统读回结果与已应用配置不一致)：([\s\S]+)$/))) {
+    const heading = translateDiagnostic(localize, match[1]);
+    if (heading) return [sentence(heading), ...match[2].split("；").map(part => sentence(localizeBackendMessage(part, localize)))].join(" ");
+  }
+  if (/^(?:时区不一致|语言不一致|系统标识不一致)（/.test(source) && source.includes("；")) {
+    const translated = source.split("；").map(part => localizeBackendMessage(part, localize));
+    if (!translated.some(part => /\p{Script=Han}/u.test(part))) return translated.map(sentence).join(" ");
+  }
+  if ((match = source.match(/^出口采样不完整，无法确认配置范围（([\s\S]+)）$/))) {
+    const samples = match[1].split(/；(?=(?:宿主|虚拟机终端|浏览器)：)/)
+      .map(sample => {
+        const separator = sample.indexOf("：");
+        if (separator < 0) return sample;
+        return `${localizeBackendMessage(sample.slice(0, separator), localize)}: ${localizeBackendMessage(sample.slice(separator + 1), localize)}`;
+      }).join(" · ");
+    return translateDiagnostic(localize, "出口采样不完整，无法确认配置范围（{0}）", samples);
+  }
+  if ((match = source.match(/^终端已取得出口 IP。(.+)$/))) {
+    return translateDiagnostic(localize, "终端已取得出口 IP。{0}", sentence(localizeBackendMessage(match[1], localize)));
+  }
+  if ((match = source.match(/^DNS 检测通道返回 HTTP (\d{3})$/))) {
+    return translateDiagnostic(localize, "DNS 检测通道返回 HTTP {0}", match[1]);
+  }
+  if ((match = source.match(/^客机公网 IPv6 策略为拒绝；连接采样未建立，路由或拒绝记录与策略一致。当前版本验证 IPv4 出口；客机全局 IPv6 地址 (\d+) 个、默认路由 (\d+) 条$/))) {
+    return translateDiagnostic(localize, "客机公网 IPv6 策略为拒绝；连接采样未建立，路由或拒绝记录与策略一致。当前版本验证 IPv4 出口；客机全局 IPv6 地址 {0} 个、默认路由 {1} 条", match[1], match[2]);
+  }
+  const timeoutAdvice = "本机到该节点的网络不通，或节点已下线；请检查本机网络以及该节点的地址和端口，或切换节点。外网保持关闭。";
+  const timeoutSuffix = timeoutAdvice + "（代码 node.connect.timeout）";
+  if (source.endsWith(timeoutSuffix)) {
+    const detail = source.slice(0, -timeoutSuffix.length);
+    match = detail.match(/^连接代理节点失败：连接([^；。]+)超时，它的端口没有应答(?:；([\s\S]+))?。$/);
+    if (match) {
+      const reason = translateDiagnostic(localize, "连接{0}超时，它的端口没有应答", localizeBackendMessage(match[1], localize));
+      const advice = translateDiagnostic(localize, timeoutAdvice);
+      const reports = match[2] ? localizeProbeReports(match[2], localize) + " " : "";
+      if (reason && advice && !/\p{Script=Han}/u.test(reason + reports)) {
+        return `${sentence(reason)} ${reports}${advice} (node.connect.timeout)`;
+      }
+    }
+  }
+  return null;
+}
+
 function localizeSkippedDetail(item, localize) {
   const match = item.match(/^第 (\d+) 个节点 ("(?:[^"\\]|\\.)*")：([\s\S]+)$/);
   if (!match) return localizeBackendMessage(item, localize);
@@ -757,6 +879,8 @@ export function localizeBackendMessage(message, localize = translate) {
   if (!trimmed) return message;
   const direct = localize(trimmed);
   if (direct !== trimmed) return direct;
+  const evidence = localizeNetworkEvidence(trimmed, localize);
+  if (evidence !== null) return evidence;
 
   const updateHTTP = trimmed.match(/^更新源返回 HTTP (\d{3})，请稍后重试$/);
   if (updateHTTP) return translateTemplate(localize, "更新源返回 HTTP {0}，请稍后重试", updateHTTP[1]) ?? trimmed;
@@ -816,7 +940,7 @@ export function localizeBackendMessage(message, localize = translate) {
   // A failure that carries a code is translated as a whole under that code;
   // the code stays visible, as it names the failure in any language.
   if ((m = trimmed.match(/（代码 ([a-z0-9_]+(?:[.-][a-z0-9_]+)*)）$/))) {
-    const coded = translateTemplate(localize, m[1]);
+    const coded = translateDiagnostic(localize, m[1]);
     if (coded) return `${coded} (${m[1]})`;
   }
   if ((m = trimmed.match(/^代理基础设施 DNS：(.*)（主机网络，并行查询）$/))) {
@@ -848,6 +972,9 @@ export function localizeBackendMessage(message, localize = translate) {
   }
   if ((m = trimmed.match(/^订阅服务器返回 HTTP (\d+)$/))) {
     return translateTemplate(localize, "订阅服务器返回 HTTP {0}", m[1]) ?? trimmed;
+  }
+  if ((m = trimmed.match(/^服务返回 HTTP (\d{3})，尚未取得可识别的具体原因$/))) {
+    return translateTemplate(localize, "服务返回 HTTP {0}，尚未取得可识别的具体原因", m[1]) ?? trimmed;
   }
   if ((m = trimmed.match(/^测速失败：代理核心返回 HTTP (\d+)$/))) {
     return translateTemplate(localize, "测速失败：代理核心返回 HTTP {0}", m[1]) ?? trimmed;
@@ -951,9 +1078,17 @@ export function localizeBackendMessage(message, localize = translate) {
   if ((m = trimmed.match(/^(.+)失败$/)) && JOB_NAMES.has(m[1])) {
     return translateTemplate(localize, "{0}失败", localize(m[1])) ?? trimmed;
   }
-  if ((m = trimmed.match(/^([^：。]+)失败：([^。]+)。([\s\S]*)$/))) {
+  const proxyFailureHint = "未能通过所选代理建立连接，请检查代理核心与节点状态；外网保持关闭。";
+  if (localize === translate && trimmed.startsWith("代理连接失败：") && trimmed.endsWith(proxyFailureHint)) {
+    const hint = translateRuntimeDetail(proxyFailureHint);
+    if (hint !== proxyFailureHint) {
+      const details = trimmed.slice("代理连接失败：".length, -proxyFailureHint.length);
+      return `Proxy connection failed: ${localizeProbeReports(details, localize)} ${hint}`;
+    }
+  }
+  if ((m = trimmed.match(/^([^：。]+)失败：([^。]+)(?:。([\s\S]*))?$/))) {
     const [, action, reason, next] = m;
-    const translatedAction = localize(action);
+    const translatedAction = localizeBackendMessage(action, localize);
     const translatedReason = localizeBackendMessage(reason, localize);
     const translatedNext = next ? localizeBackendMessage(next, localize) : "";
     if (translatedAction !== action || translatedReason !== reason || (next && translatedNext !== next)) {
@@ -963,5 +1098,5 @@ export function localizeBackendMessage(message, localize = translate) {
       return translateTemplate(localize, "{0}失败：{1}。", translatedAction, translatedReason) ?? trimmed;
     }
   }
-  return trimmed;
+  return localize === translate ? translateRuntimeDetail(trimmed) : trimmed;
 }

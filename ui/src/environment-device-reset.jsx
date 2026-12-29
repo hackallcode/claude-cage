@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
+import { localizeBackendMessage } from "./backend-message.mjs";
 import { clientStorageKey, isRemoteClient } from "./client-context.mjs";
 import { InlineSelect } from "./inline-select";
 import { SafetyMessage } from "./safety-message";
@@ -281,7 +282,7 @@ export function EnvironmentDeviceReset({ status, onConfirm, onOpenProxy }) {
       </p>
 
       {info && !info.supported && (
-        <p className="field-help">{info.unsupported_reason || tr("当前连接方式不支持直接换机。")}</p>
+        <p className="field-help">{localizeBackendMessage(info.unsupported_reason, tr) || tr("当前连接方式不支持直接换机。")}</p>
       )}
 
       {info?.supported && (
@@ -384,7 +385,7 @@ export function EnvironmentDeviceReset({ status, onConfirm, onOpenProxy }) {
                   <label className="check-line cache-item" key={item.id}>
                     <input
                       type="checkbox"
-                      aria-label={item.title}
+                      aria-label={tr(item.title)}
                       checked={selectedItems.includes(item.id)}
                       disabled={busy}
                       onChange={(event) =>

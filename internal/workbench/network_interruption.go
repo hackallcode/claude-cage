@@ -10,6 +10,7 @@ import (
 // Diagnostic evidence only. The gate remains the sole owner of permission.
 type networkInterruption struct {
 	runID, configuration string
+	epoch                uint64
 	ClosedAt             *time.Time `json:"closed_at,omitempty"`
 	Reason               string     `json:"reason,omitempty"`
 	LastCheckedAt        *time.Time `json:"last_checked_at,omitempty"`
@@ -39,7 +40,7 @@ func (s *Server) observeInterruptionLocked(old *cage.GateStatus, state cage.Gate
 	if old == nil || old.Mode != cage.GateOpen || state.Mode != cage.GateClosed || old.RunID != state.RunID || old.Configuration != state.Configuration || state.Epoch != old.Epoch+1 {
 		return ""
 	}
-	incident = &networkInterruption{runID: state.RunID, configuration: state.Configuration, Reason: diagnostics.Redact(state.Reason)}
+	incident = &networkInterruption{runID: state.RunID, configuration: state.Configuration, epoch: state.Epoch, Reason: diagnostics.Redact(state.Reason)}
 	if !at.IsZero() {
 		incident.ClosedAt = &at
 	}

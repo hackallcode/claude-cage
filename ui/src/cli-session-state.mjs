@@ -1,4 +1,4 @@
-import { sameState } from "./workspace-state.mjs";
+import { cliSessionTitle, sameState } from "./workspace-state.mjs";
 
 function inactiveSession(session) {
   return session.active === false && session.running === false
@@ -19,10 +19,10 @@ export function reconcileSessionSnapshot(previous, incoming, inactive = false) {
   return changed ? next : previous;
 }
 
-export function archivedSessionMatchesQuery(session, query) {
+export function archivedSessionMatchesQuery(session, query, tr) {
   const search = String(query || "").trim().toLocaleLowerCase();
   if (!search) return true;
-  return [session.title, session.workspace, session.worktree]
+  return [tr ? cliSessionTitle(session, tr) : session.title, session.workspace, session.worktree]
     .filter(Boolean)
     .join(" ")
     .toLocaleLowerCase()

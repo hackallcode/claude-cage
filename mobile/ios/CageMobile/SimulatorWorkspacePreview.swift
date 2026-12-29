@@ -66,7 +66,7 @@ enum SimulatorWorkspacePreview {
           value = {sessions: sessions.filter(s => !!s.archived === archived)};
         }
         else if (path === "/sessions") {
-          value = snapshot(uuid(), body.workspace, "新会话"); sessions.unshift(value);
+          value = {...snapshot(uuid(), body.workspace, "新会话"), default_title: true}; sessions.unshift(value);
         } else {
           const [, , id, action] = path.split("/");
           value = sessions.find(s => s.id === id);
@@ -76,7 +76,10 @@ enum SimulatorWorkspacePreview {
           } else if (action === "archive" || action === "restore") {
             value.archived = action === "archive";
           } else if (action === "metadata") {
-            if (body.title !== undefined) value.title = value.custom_title = body.title;
+            if (body.title !== undefined) {
+              value.title = value.custom_title = body.title;
+              value.default_title = false;
+            }
             if (body.pinned !== undefined) value.pinned = body.pinned;
             value.metadata_set = true;
           } else if (action === "delete" || action === "purge") {
@@ -84,6 +87,7 @@ enum SimulatorWorkspacePreview {
             return new Response(JSON.stringify({ok: true}), {headers: {"Content-Type": "application/json"}});
           } else if (action === "messages") {
             if (!value.custom_title) value.title = body.text.slice(0, 30);
+            value.default_title = false;
             value.turns.push({id: body.request_id, prompt: body.text, status: "completed",
               text: "已收到示例消息。这是模拟器界面预览，没有连接电脑，也没有调用模型。"});
           } else if (action === "approval") {

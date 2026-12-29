@@ -16,6 +16,7 @@ import { ArchivedSessions } from "../cli-sessions";
 import { SessionAccount } from "../session-account";
 import { PausedSession } from "../paused-session";
 import { useTranslation } from "../interface-language.mjs";
+import { cliSessionTitle } from "../workspace-state.mjs";
 import "./mobile.css";
 import { IconHints } from "../icon-hints.jsx";
 import { MessageBody, ToolActivity, TranscriptContext } from "./transcript";
@@ -214,11 +215,11 @@ function App() {
   const updateSession = useCallback((snapshot) => {
     setCatalog((old) => {
       if (!old) return old;
-      const { id, workspace, title, revision, updated_at, generation, pinned, custom_title, metadata_set, active, paused } = snapshot;
+      const { id, workspace, title, default_title, revision, updated_at, generation, pinned, custom_title, metadata_set, active, paused } = snapshot;
       if (archivedSessions.current.has(id)) return old;
       const previous = old.sessions.find((s) => s.id === id);
       if (previous && previous.generation === generation && (previous.revision > revision || previous.revision === revision && previous.paused === paused)) return old;
-      return { ...old, sessions: [{ ...previous, id, workspace, title, revision, updated_at, generation, pinned, custom_title, metadata_set, active, paused }, ...old.sessions.filter((s) => s.id !== id)] };
+      return { ...old, sessions: [{ ...previous, id, workspace, title, default_title, revision, updated_at, generation, pinned, custom_title, metadata_set, active, paused }, ...old.sessions.filter((s) => s.id !== id)] };
     });
   }, []);
   const projects = catalog?.projects || [];
@@ -403,7 +404,7 @@ function App() {
           : current.tool === "settings" || archived
             ? <section className="page-scroll mobile-session-settings" aria-label={mobileText("会话设置")}>
               <button className="action" onClick={leaveSettings}><ArrowLeft size={17} />{archived ? mobileText("返回设置") : mobileText("返回会话")}</button>
-              {archived ? <ArchivedSessions request={request} ready={catalog.ready}
+              {archived ? <ArchivedSessions request={request} ready={catalog.ready} language={mobileLocale}
                 onRestored={id => {archivedSessions.current.delete(id); refreshAll();}} />
                 : <><h1>{mobileText("设置")}</h1><button className="action secondary" onClick={() => settingsPage("archived")}><Archive size={18} />{mobileText("已归档会话")}</button></>}
             </section>
@@ -842,7 +843,7 @@ function Chat({ id, drafts, ready, visible, refresh, preview, onPreview, headerS
     queueLength: queue.length,
     queuePaused,
   });
-  const chatTitle = session?.title || mobileText("Claude Code 会话");
+  const chatTitle = session ? cliSessionTitle(session, mobileText) : mobileText("Claude Code 会话");
   const headerContent = <>
     <div className="chat-header chat-header--inline">
       {onBack && <button type="button" className="icon-button" aria-label={mobileText("返回会话列表")} onClick={onBack}><ArrowLeft size={18} /></button>}
@@ -876,7 +877,7 @@ function Chat({ id, drafts, ready, visible, refresh, preview, onPreview, headerS
           {turn.id === last.id && turn.status === "running" && turn.approval?.id && <Approval
             key={turn.approval.id} approval={turn.approval} busy={busy || session.paused} feedback={approvalFeedback?.id === turn.approval.id ? approvalFeedback : null}
             onDecide={(allow) => decide(turn.id, turn.approval.id, allow)} />}
-          {turn.error && <div className="turn-error">{turn.error}</div>}
+          {turn.error && <div className="turn-error">{mobileBackendText(turn.error)}</div>}
           {turn.denied_tools?.length > 0 && <div className="turn-tools">{mobileText("以下工具需要授权，本次调用已拒绝。")}<span>{turn.denied_tools.join("、")}</span></div>}
           {["failed", "interrupted", "stopped"].includes(turn.status) && <p className="note">{labels[turn.status]}</p>}
         </article>

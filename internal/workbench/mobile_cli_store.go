@@ -21,6 +21,7 @@ const (
 	mobilePromptLimit  = 32 << 10
 	mobileReplyLimit   = 128 << 10
 	mobileHistoryLimit = 448 << 10
+	newCLISessionTitle = "新会话"
 )
 
 type mobileSummary struct {
@@ -33,6 +34,7 @@ type mobileSummary struct {
 	// Its files stay in the project's .claude/worktrees/<name> directory.
 	Worktree      string    `json:"worktree,omitempty"`
 	Title         string    `json:"title"`
+	DefaultTitle  bool      `json:"default_title,omitempty"`
 	CustomTitle   string    `json:"custom_title,omitempty"`
 	Pinned        bool      `json:"pinned"`
 	Active        bool      `json:"active"`
@@ -179,11 +181,17 @@ func (record *mobileRecord) changed() {
 func (record *mobileRecord) summary() mobileSummary {
 	view := record.mobileSummary
 	view.AccountID = record.Account.ID
+	// Older records stored the default label in Title. A matching first
+	// prompt or custom title is conversation content and stays as entered.
+	view.DefaultTitle = record.Title == newCLISessionTitle && record.CustomTitle == "" && !record.Resume && len(record.Turns) == 0
+	if view.CustomTitle != "" {
+		view.Title = view.CustomTitle
+	}
 	return view
 }
 func (record *mobileRecord) snapshot() mobileSession {
 	view := record.mobileSession
-	view.AccountID = record.Account.ID
+	view.mobileSummary = record.summary()
 	if sw := record.Switch; sw != nil {
 		view.AccountSwitch = &claudeSwitchView{ID: sw.ID, Phase: sw.Phase, TargetLabel: sw.TargetLabel, Error: sw.Error}
 	}
@@ -197,9 +205,6 @@ func (record *mobileRecord) snapshot() mobileSession {
 		view.Running = record.TerminalRunning
 	}
 	view.DesktopTerminalID = record.TerminalID
-	if record.CustomTitle != "" {
-		view.Title = record.CustomTitle
-	}
 	view.Turns = append([]mobileTurn{}, record.Turns...)
 	return view
 }
@@ -298,9 +303,6 @@ func (m *mobileCLIStore) summaries(profile string, granted map[string]bool, arch
 		summary.ClaudeDesktop = summary.Running && m.desktop[id]
 		summary.AwaitingApproval = waiting && summary.Active && !summary.Paused && !summary.Archived
 		if granted[summary.Workspace] && !summary.Deleted && summary.Archived == archived {
-			if summary.CustomTitle != "" {
-				summary.Title = summary.CustomTitle
-			}
 			list = append(list, summary)
 		}
 	}
@@ -328,7 +330,7 @@ func (m *mobileCLIStore) create(profile, workspace, id string) (mobileSession, e
 	if !errors.Is(err, os.ErrNotExist) {
 		return mobileSession{}, err
 	}
-	record = &mobileRecord{mobileSession: mobileSession{mobileSummary: mobileSummary{ID: id, Workspace: workspace, Title: "新会话"}, Turns: []mobileTurn{}}, CLIID: uuid.NewString()}
+	record = &mobileRecord{mobileSession: mobileSession{mobileSummary: mobileSummary{ID: id, Workspace: workspace, Title: newCLISessionTitle}, Turns: []mobileTurn{}}, CLIID: uuid.NewString()}
 	record.Generation = m.epochLocked()
 	record.changed()
 	err = writePrivate(mobileRecordPath(profile, id), record)

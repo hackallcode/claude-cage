@@ -42,6 +42,7 @@ import { detachedHostTerminals, SESSION_PREVIEW_LIMIT, endedTerminalTargets, pre
 import { AccountMenu } from "./account";
 import { useSSHNavigation } from "./remote-hosts";
 import { useTranslation } from "./interface-language.mjs";
+import { localizeBackendMessage } from "./backend-message.mjs";
 
 function TerminalActions({ busy, detached, saved, onSelect, onStopOne, onClear, onStop }) {
   const tr = useTranslation();
@@ -505,7 +506,7 @@ export function WorkspaceSidebar({
                 <CircleAlert size={16} aria-hidden="true" />
                 <strong>{tr("会话列表暂未更新")}</strong>
               </div>
-              <p>{sessionError}</p>
+              <p>{localizeBackendMessage(sessionError, tr)}</p>
             </div>
             <button
               onClick={onSessionRefresh}
@@ -519,7 +520,7 @@ export function WorkspaceSidebar({
         )}
         {orderedProjects.map((path, index) => {
           const { folders, tabs: projectTabs, sessions: history } = catalog.byProject.get(path);
-          const project = projectName(path, projectGroups);
+          const project = projectName(path, projectGroups, undefined, tr);
           const pinned = pinnedSet.has(path);
           const appearance = projectAppearance(projectAppearances, path);
           const rows = projectSessionRows(projectTabs, history, saved, saved.sessionOrder?.[path], sessionBaseline.current);
@@ -637,7 +638,7 @@ export function WorkspaceSidebar({
               </div>
               {terminalMenuAt(path)}
               {expanded && folders.length > 1 && <div className="sidebar-project-folders" aria-label={tr("{0} 的文件夹", (project))}>
-                {folders.map((folder, index) => <button key={folder} title={folder} disabled={!ready || busy} onClick={() => onEditor(folder)} aria-label={tr("打开文件夹 {0} 的编辑器", (projectName(folder)))}><Folder size={13} /><span>{projectName(folder)}</span>{index === 0 && <small>{tr("默认")}</small>}</button>)}
+                {folders.map((folder, index) => <button key={folder} title={folder} disabled={!ready || busy} onClick={() => onEditor(folder)} aria-label={tr("打开文件夹 {0} 的编辑器", (projectName(folder, [], undefined, tr)))}><Folder size={13} /><span>{projectName(folder, [], undefined, tr)}</span>{index === 0 && <small>{tr("默认")}</small>}</button>)}
               </div>}
               <div
                 className={`project-children ${expanded ? "expanded" : ""}`}
@@ -739,7 +740,7 @@ export function WorkspaceSidebar({
   const activeProjectMenu = projectMenu && projects.includes(projectMenu.path) ? (
     <ProjectActionMenu
       menu={projectMenu}
-      project={projectName(projectMenu.path, projectGroups)}
+      project={projectName(projectMenu.path, projectGroups, undefined, tr)}
       pinned={pinnedSet.has(projectMenu.path)}
       clientShare={isClientProjectPath(projectMenu.path)}
       ready={ready}
@@ -761,7 +762,7 @@ export function WorkspaceSidebar({
         <ProjectAppearanceDialog
           key={appearanceFor}
           path={appearanceFor}
-          project={projectName(appearanceFor, projectGroups)}
+          project={projectName(appearanceFor, projectGroups, undefined, tr)}
           saved={projectAppearances}
           onClose={closeAppearance}
           onSave={value => {

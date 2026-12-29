@@ -19,6 +19,7 @@ import {
 import { dropAfter, tabName } from "./workspace-state.mjs";
 import { AgentIcon } from "./agent-icon";
 import { useTranslation } from "./interface-language.mjs";
+import { localizeBackendMessage } from "./backend-message.mjs";
 
 export function TabIcon({ kind, favicon, agent, accountNumber, status, label, size = 16 }) {
   const [failed, setFailed] = useState("");
@@ -437,7 +438,7 @@ export function WorkspaceTabs({
                   busy={busy} opening={opening} onPin={onPin} onRename={onRename}
                   onClose={onClose} onArchive={onArchive} onSessionAccount={onSessionAccount} />
             </div>
-            {openError && <p id={errorID} className="sidebar-session-open-error" role="alert">{openError}</p>}
+            {openError && <p id={errorID} className="sidebar-session-open-error" role="alert">{localizeBackendMessage(openError, tr)}</p>}
             </React.Fragment>
           );
         })}
