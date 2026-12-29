@@ -203,7 +203,7 @@ jobs:
       - *update-package-index
       - name: Install package test tools
         run: |
-          DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates git dbus-x11 xvfb xauth fonts-noto-cjk
+          DEBIAN_FRONTEND=noninteractive apt-get install -y apparmor ca-certificates git dbus-x11 xvfb xauth fonts-noto-cjk
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref }}

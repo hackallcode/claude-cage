@@ -29,6 +29,9 @@ install -m 644 docs/linux.md "$stage/usr/share/doc/claude-cage/README.md"
 install -m 755 packaging/linux/install-update "$stage/usr/lib/claude-cage/install-update"
 install -m 755 packaging/linux/preinst "$stage/DEBIAN/preinst"
 install -m 755 packaging/linux/preinst "$stage/DEBIAN/prerm"
+install -Dm 644 packaging/linux/apparmor/claude-cage "$stage/usr/share/claude-cage/apparmor/claude-cage"
+install -m 755 packaging/linux/postinst "$stage/DEBIAN/postinst"
+install -m 755 packaging/linux/postrm "$stage/DEBIAN/postrm"
 # dpkg-shlibdeps derives glibc/GTK dependencies from the build distribution.
 # Use Ubuntu 22.04 for releases; a newer build must not claim an older ABI.
 mkdir -p "$stage/debian"

@@ -36,6 +36,15 @@ wait_for_package_exit() {
 export DEBIAN_FRONTEND=noninteractive
 apt-get install --reinstall -y "$package"
 verify_personal_data
+profile_source=/usr/share/claude-cage/apparmor/claude-cage
+profile_link=/etc/apparmor.d/claude-cage
+cmp packaging/linux/apparmor/claude-cage "$profile_source"
+if command -v apparmor_parser >/dev/null 2>&1 && [[ -r /etc/apparmor.d/abi/4.0 ]]; then
+  [[ "$(readlink "$profile_link")" == "$profile_source" ]]
+  apparmor_parser -Q -K --features-file /etc/apparmor.d/abi/4.0 "$profile_link"
+else
+  [[ ! -e "$profile_link" && ! -L "$profile_link" ]]
+fi
 # A PID may disappear after glob expansion. Keep the fallback for processes
 # with a hidden executable link, but do not report a vanished cmdline.
 guard=$(mktemp -d)
@@ -74,6 +83,7 @@ runuser -u "$test_user" -- xvfb-run -a dbus-run-session -- node "$PWD/desktop/li
 wait_for_package_exit
 dpkg --remove claude-cage
 [[ ! -e /usr/bin/cage-desktop && ! -e /usr/lib/claude-cage/cage ]] || { echo 'Uninstall left installed executables.' >&2; exit 1; }
+[[ ! -L "$profile_link" ]] || { echo 'Uninstall left the AppArmor profile enabled for boot.' >&2; exit 1; }
 verify_personal_data
 printf '{"success":true,"install":true,"nativeWorkbench":true,"runningUpgradeRefused":true,"runningRemovalRefused":true,"reinstall":true,"uninstallPreservedData":true}\n' > "$report_dir/install.json"
 printf 'PASS: package install, native workbench, running-update refusal, reinstall and data-preserving removal. Reports: %s\n' "$report_dir"

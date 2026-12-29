@@ -1,0 +1,8 @@
+abi <abi/4.0>,
+include <tunables/global>
+
+# WebKitGTK uses bubblewrap to sandbox its subprocesses.
+profile claude-cage /usr/lib/claude-cage/cage-desktop flags=(unconfined) {
+  userns,
+  include if exists <local/claude-cage>
+}

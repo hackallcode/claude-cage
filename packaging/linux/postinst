@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+
+[ "$1" = configure ] || exit 0
+command -v apparmor_parser >/dev/null 2>&1 || exit 0
+[ -r /etc/apparmor.d/abi/4.0 ] || exit 0
+
+profile=/usr/share/claude-cage/apparmor/claude-cage
+enabled=/etc/apparmor.d/claude-cage
+# Register for boot on systems with a compatible parser, even in a chroot.
+# Leave any administrator-managed profile at this path alone.
+if [ ! -e "$enabled" ] && [ ! -L "$enabled" ]; then
+    ln -s "$profile" "$enabled"
+fi
+[ "$(readlink "$enabled" || true)" = "$profile" ] || exit 0
+[ ! -e /etc/apparmor.d/disable/claude-cage ] && [ ! -L /etc/apparmor.d/disable/claude-cage ] || exit 0
+[ -r /sys/kernel/security/apparmor/features/policy/unconfined_restrictions/userns ] || exit 0
+
+if ! apparmor_parser -r -T -W "$enabled"; then
+    echo 'claude-cage: could not load its AppArmor profile.' >&2
+fi

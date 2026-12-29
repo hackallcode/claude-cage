@@ -82,18 +82,7 @@ sudo apt remove claude-cage
 ## 常见问题
 
 - 工作台无法显示：确认在普通用户的图形桌面会话中启动，且系统 WebKitGTK 安装完整。不要关闭 WebKit 沙箱来绕过桌面配置问题。若主机安装了 NVIDIA GStreamer 插件（`libgstnvcodec.so`）或 gst-libav（`libgstlibav.so`，会导致 WebKit 渲染进程反复崩溃），Cage 会自动为内置 WebKit 建立私有插件目录与注册表缓存并排除这些插件，内置 WebKit 因此不使用 NVIDIA 与 FFmpeg 解码，工作台不受影响；检测到 NVIDIA 专有驱动（`/proc/driver/nvidia/version` 或 `/sys/module/nvidia`）时还会关闭 WebKit DMA-BUF 渲染，其他显卡保持 WebKit 默认；也可自行设置 `WEBKIT_DISABLE_DMABUF_RENDERER=1`（关闭）或 `=0`（保持开启），显式设置始终优先，并在启动阶段渲染进程崩溃时自动回退到软件渲染重试一次。若仍失败，请查看 `~/.claude-cage/logs/events.jsonl` 中的 WebKit 退出诊断记录。
-- Ubuntu 24.04 上窗口出现前报 `bwrap: setting up uid map: Permission denied` 或 `Failed to fully launch dbus-proxy`：系统默认限制非特权用户命名空间，WebKitGTK 的 bubblewrap 沙箱因此无法启动。保留沙箱，为 Cage 桌面程序添加应用专属的 AppArmor 配置，例如以管理员身份创建 `/etc/apparmor.d/claude-cage`：
-
-  ```text
-  abi <abi/4.0>,
-  include <tunables/global>
-  profile claude-cage /usr/lib/claude-cage/cage-desktop flags=(unconfined) {
-    userns,
-    include if exists <local/claude-cage>
-  }
-  ```
-
-  然后运行 `sudo apparmor_parser -r /etc/apparmor.d/claude-cage`，再从应用菜单打开 Cage。如果此前从终端启动成功、从菜单却闪退，请以菜单启动结果复测：不同启动入口可能继承不同的 AppArmor 配置。可用 `journalctl --user -b` 查看上述报错。不建议用 `kernel.apparmor_restrict_unprivileged_userns=0` 放开整台机器的限制。背景见 [Ubuntu 24.04 发行说明](https://documentation.ubuntu.com/release-notes/24.04/)。
+- Ubuntu 24.04 上窗口出现前报 `bwrap: setting up uid map: Permission denied` 或 `Failed to fully launch dbus-proxy`：Cage 的 `.deb` 会在支持此规则的系统上注册并加载 `/etc/apparmor.d/claude-cage`，为 `/usr/lib/claude-cage/cage-desktop` 的 WebKitGTK 沙箱授予 `userns` 权限。AppArmor 会在开机时加载此配置。安装包保留管理员已有的同名配置，并遵守 `/etc/apparmor.d/disable/` 中的禁用设置。遇到上述错误时，使用 `sudo aa-status` 检查 `claude-cage` 是否已加载，并用 `journalctl --user -b` 查看应用菜单启动时的报错。系统级用户命名空间限制保持开启。背景见 [Ubuntu 24.04 发行说明](https://documentation.ubuntu.com/release-notes/24.04/)。
 - 提示 KVM 不可用：按安装前准备检查设备和权限。普通阿里云实例未必提供嵌套虚拟化。
 - 提示 `could not find readable firmware`：按上表安装本机架构对应的 UEFI 固件，并确认固件文件非空且当前用户可读。
 - ARM64 虚拟机启动时报 `failed to find romfile "efi-virtio.rom"`：用 `sudo apt install ipxe-qemu` 补齐虚拟网卡启动 ROM，再启动原环境。

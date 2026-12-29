@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+
+case "$1" in
+    remove|purge|disappear) ;;
+    *) exit 0 ;;
+esac
+
+enabled=/etc/apparmor.d/claude-cage
+profile=/usr/share/claude-cage/apparmor/claude-cage
+[ "$(readlink "$enabled" || true)" = "$profile" ] || exit 0
+rm -- "$enabled"
+
+command -v apparmor_parser >/dev/null 2>&1 || exit 0
+grep -q '^claude-cage (' /sys/kernel/security/apparmor/profiles 2>/dev/null || exit 0
+# dpkg has already removed the package's profile file.
+if ! printf 'profile claude-cage {}\n' | apparmor_parser -R; then
+    echo 'claude-cage: could not unload its AppArmor profile.' >&2
+fi
